@@ -1,0 +1,103 @@
+Phase 4 of calibrating Muskingum k and x for the GEOGloWS v3 network with river-route: a far larger set of gauges.
+Earlier phases: ~/calibration (phase 1, global equations), ~/calibration-phase2-x, ~/calibration-phase3-watersheds.
+
+==========================================================================================================
+USER PROMPT, October 20, 2026 (quoted exactly)
+==========================================================================================================
+
+"i want to run a calibration run again. we can call this phase 4 as an example. the purpose of this calibration
+experiment is to use an even greater volume of gauge data. i've recently aquired a significantly larger volume of
+observations contained in the databse river-gauges-2026-10-20-with-grdc-africa-asia.sqlite. i want to
+use this data to first run a validation exercise using era5 over the period 2000 through 2009. use 1999 as warmup and
+the remaining years as validation. use as many gauge as you have available during those time periods. use many
+concurrent jobs to make the computation quick. calculate kge, nse, me, mse, rmse, pearson r, r^2. for the skill scores
+kge and nse i want you to additionally calculate the monthly score meaning calculate kge using the values from all
+januarys from all simulated years and so forth so that i get 12 kge scores which are sub components of the total kge."
+
+==========================================================================================================
+WHAT WAS BUILT, October 20, 2026
+==========================================================================================================
+
+~/code/river-route/examples/validate_era5.py (uncommitted). Routes the v3 network with its published muskingumK and
+muskingumX (not the calibrations' "0.5 m/s everywhere" baseline), hourly ERA5, spin up 1999, scored 2000-2009.
+Gauges: every 'assigned' gauge of ~/code/river-gauge-data/data/river-gauges-2026-10-20-with-grdc-africa-asia.sqlite
+(duplicates excluded by that status) on a v3 river with >= 365 observed days in 2000-2009 (22,452 assigned gauges
+overlap the period before the 365-day and v3-river filters). The rivers upstream of the gauges are split into --jobs
+groups of whole independent watersheds, routed as concurrent processes. Metrics per gauge: KGE (2012) with r, beta,
+gamma; NSE; ME (sim - obs); MSE; RMSE; Pearson r; r^2. Monthly KGE and NSE: each calendar month's days of all ten
+years pooled (>= 30 days). Note the gauge pairings of the rebuilt database are not yet human reviewed, and several of
+its sources are internal-only (see ~/code/river-gauge-data/sources/providers/README.md).
+
+==========================================================================================================
+USER REQUEST, October 20, 2026 (quoted exactly)
+==========================================================================================================
+
+"how many stations are in caravans only and not in a gauge from an authoritative national provider? i would like to
+exclude caravan for now."
+
+Found: 389 CARAVAN gauges are 'assigned' (the rest are already 'duplicate' or 'unassigned'). The 33 BRA-CARAVAN
+(CAMELS-BR) are all ANA stations also in the database as assigned BRA-ANA gauges (paired to a different river id). The
+356 LamaH-CE gauges (AUT 231, DEU 87, CZE 26, CHE 11, LIE 1) have no national-provider gauge on the same river except 1
+(DEU-GRDC); Austria's and Germany's agencies are present only through GRDC. Rerun with --exclude-providers CARAVAN:
+inputs/2000-2009_rebuilt-gauges_no-caravan, validation/2000-2009_era5_v3-published_no-caravan (20,043 gauges).
+Figures (histograms and CDFs of every metric and of the monthly KGE/NSE): figures/<run>/, analysis-scripts/metric_histograms.py.
+
+==========================================================================================================
+USER PROMPTS, October 20, 2026 (quoted exactly)
+==========================================================================================================
+
+"this is the baseline. now i want to run calibration in the style of phases 1 and 3. i want you to run me a test using
+P13's global equations as a reference. then retry to fit the global equations in the same manner using this newly
+obtained gauge data. i want you to use a longer time period or different time periods for each region so you can
+evaluate on the largest number of gauges possible."
+
+"when this is completed, we will then move on to calibrating in the style of phase 3 where we moved from upstream to
+downstream and calibrated to the specific region rather than by globally."
+
+Done so far:
+- validate_era5.py --fit routes a fit's global equations. validation/2000-2009_era5_P13_no-caravan: P13 on the 20,043
+  baseline gauges. Median KGE 0.187 (v3) -> 0.182 (P13); mean |lag| at 9,270 informative gauges 1.064 -> 0.950 days.
+- examples/calibrate_k_search_periods.py: the phase 1 coordinate descent (same knots, factors, grids, loss) scored over
+  each TDX region's own 10-year fit block and a separate 10-year held-out block (blocks start 1945..2015 every 5 years;
+  the non-overlapping pair with the most gauges of >= 365 days). Plan: inputs/regional-10yr-periods_no-caravan/plan.json.
+  Year counts of every gauge: inputs/.../gauge_years.parquet. Started from P13.
+
+RESULT, October 20, 2026: fits/regional-10yr-periods_search_6knots_0.05-2.5_finegrid_region-size-split1000-lake_from-P13
+(first start killed when the Claude session ended at 22:00; restarted with checkpointing, progress.json; 4,815 s).
+Fit periods: 11,022 informative gauges, loss baseline 1.292, P13 1.038, refit 0.986 days.
+Held-out periods (9 groups, 1960s-2014): 10,516 informative gauges, mean |lag| baseline (0.5 m/s) 1.322, P13 1.061,
+refit 1.036. Knots (10..1e6 km2): 0.354 0.451 0.853 1.533 0.940 0.523 m/s (P13: 0.321 0.451 0.736 1.533 0.736 0.474);
+lake 0.169 (P13 0.045); 55 region-size multipliers 0.39-2.79. KGE on 23,044 held-out gauges: median 0.175 baseline,
+0.168 P13, 0.168 refit; gamma 0.971 -> 1.003; large rivers lose KGE (>10,000 km2: 0.209 -> 0.160), as in phase 1
+(faster celerity attenuates less, so peaks rise). Next: phase 3 style upstream-to-downstream regional calibration.
+
+==========================================================================================================
+USER DIRECTION, October 21, 2026 (quoted exactly)
+==========================================================================================================
+
+"yes do this attempt. do a few major basins at once as cpu core count allows. you won't run out of memory. when doing
+this version it is crucial to pick a time period where most gauges are available during each region."
+
+Started: run_basins.sh (calibrate_watersheds.py, phase 3's stretch multipliers, no gauge's KGE may fall) on top of the
+phase 4 regional refit, celerity 0.2-2.0 m/s, five basins at once on 32 cores. Each basin's period is the 20-year window
+with the most gauges of >= 365 days (analysis-scripts/prepare_basins.py, inputs/basins/basins.json), 1 spin-up year:
+  mississippi 1967-1986  3,424 of 6,284 gauges ever (phase 3 had 2,116 in 2000-2003), 160,137 rivers
+  la-plata    2000-2019    909 of 1,384, 114,694 rivers
+  st-lawrence 1965-1984  1,100 of 1,859, 33,450 rivers
+  columbia    1965-1984  1,004 of 2,052, 29,380 rivers
+  danube      1986-2005    299 of   308, 40,923 rivers
+Longer windows hold more gauges (Mississippi 30 y 3,878, 40 y 4,403, 1941-2024 5,708); a later stage can extend the
+period with --start-from, as phase 3 planned.
+
+October 21, 2026: the user said "cancel this iteration for now." run_basins.sh and its five calibrate_watersheds.py
+runs were stopped. The level checkpoints in fits/basins/*/levels/ were left in place; rerunning run_basins.sh resumes
+each basin after its last finished level.
+
+October 28, 2026: the user said "continue the last running jobs" / "resume work on the goal". run_basins.sh relaunched
+(nohup); every basin resumed after its last level (columbia 12, st-lawrence 10, danube 6, la-plata 5, mississippi 4).
+The gauge database has since moved to ~/code/river-gauge-data; the basin inputs already hold their gauges, so the runs
+do not read it.
+
+October 28, 2026: the user said "cancel these trials. this is the wrong agent for me to talk to." run_basins.sh and the
+five calibrate_watersheds.py runs were stopped again; level checkpoints left in fits/basins/*/levels/. The runoff
+correction effort (T-numbered trials, e.g. T57) lives in ~/calibration-runoff and is run from another session.

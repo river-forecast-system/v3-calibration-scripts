@@ -1,0 +1,123 @@
+PHASE 2: CALIBRATING X, THE ATTENUATION OF RIVERS, BY REACH SIZE
+Started October 17, 2026, after phase 1 (~/calibration, read its SUMMARY.md first).
+
+==========================================================================================================
+THE PROMPT THAT STARTED THIS PHASE (quoted exactly)
+==========================================================================================================
+
+"write a large summary of your work to the calibration folder. significant work was finished here so it should be
+completely documented. then we will clear the context and begin a second phase calibration. we are currently in pursuit
+of the global best option. next i want to design a separate calibration script that tunes each region individually to
+achieve the strongest fit possible on every gauge such that calibration always improves the performance on gauges and
+none should decrease. we should also explore iterative testing on x by reach size to determine the baseline best amount
+of attenuation to place on rivers. this is 2 next phases of calibration. lets begin with x. then regional first
+calibration. lets make separate directories for each of these efforts. these calibration scripts need to be
+reapplicable to future model versions. write this prompt to the directory made for x calibration and for the watershed
+level calibrating. be sure to include our first several messages of conversation and idea brainstorming from this
+thread in the current calibration folder. these records of prompts and conversation should go in a PROMPT.txt file in
+each folder."
+
+==========================================================================================================
+WHAT THIS PHASE IS FOR
+==========================================================================================================
+
+Explore, by iterative testing, x by reach size (drainage area), to find the baseline best amount of attenuation to place
+on rivers. This phase comes first; the watershed by watershed calibration of ~/calibration-phase3-watersheds follows.
+The calibration script written here must be reapplicable to future model versions (other networks, other runoff, other
+gauges), not tied to this one network.
+
+==========================================================================================================
+HANDOFF FROM PHASE 1 (what is known about x and attenuation)
+==========================================================================================================
+
+- x has been fixed at 0.2 everywhere so far. Timing cannot calibrate it: a Muskingum reach delays water on average by
+  exactly k whatever x is; x sets the spread of the flood wave, the variance k^2(1-2x) per reach (river-route's
+  stabilization keeps both when it splits rivers). Phase 1 confirmed it: fits with x anywhere in 0.05-0.45 had the same
+  timing loss.
+- Attenuation shows in the size and shape of flood peaks: the KGE variability ratio (gamma), the ratio of simulated to
+  observed annual peaks, NSE, and the width of the hydrograph.
+- The phase 1 best fit (P13, ~/calibration/fits/2000-2003_search_6knots_0.05-2.5_finegrid_region-size-split1000-lake)
+  improved timing 24% (mean |lag| 1.143 -> 0.864 days on held-out 2004-2007) but raised celerity to 1.53 m/s near
+  10,000 km^2, and faster celerity attenuates less. Peaks grew where ERA5 runoff is flashy:
+    annual peak ratio (simulated / observed), squared-area fit, 2000-2003:
+      10,000-100,000 km^2: 1.19 baseline -> 1.57;  above 100,000 km^2: 1.57 -> 1.95
+    median gamma 0.938 -> 0.971; 75% of gauges whose KGE fell lost it in gamma (their baseline gamma had a median 1.50)
+    median KGE on 2004-2007: 0.124 baseline -> 0.114 with P13; NSE -0.058 -> -0.070
+  Hydrograph sheets (~/calibration/kge/2004-2007_P13-vs-baseline/hydrographs_reasonable-runoff) show calibrated peaks
+  sharper and higher than broad observed floods on the Trinity, Escambia, Guaviare, Paraguay-Parana, and lower Mekong.
+- Caution: tuning attenuation against peaks partly compensates errors of the runoff (ERA5 is over-variable on large
+  rivers, about 16% low in volume on small basins), which the user treats as a separate problem. Keep the k of a phase 1
+  fit fixed while testing x, and report what x does to timing too (it should not change much) so the two stay separable.
+- Daily observations cannot see attenuation on small basins either; gauges below about 1,000 km^2 respond within a day.
+
+==========================================================================================================
+TOOLS AND DATA ALREADY IN PLACE
+==========================================================================================================
+
+- river-route (~/code/river-route, uncommitted work): river_route.calibration (Parameterization with an x equation or a
+  fixed x, PiecewiseParameterization with fixed_x, CelerityFactor, Gauges, HeldRunoff, CalibrationProblem with any
+  routing options, prepare/simulate/evaluate, set_gauge_weights), river_route.metrics (numba: me, mae, mse, pearson_r,
+  kge2012, nse, cross_correlation_lag). PiecewiseParameterization holds one fixed_x today; an x per band of drainage
+  area (or an x equation) needs adding there.
+- Scripts to start from: examples/calibrate_k_search.py (coordinate descent, factors, --inputs/--run layout),
+  examples/compare_kge.py (KGE parts year by year), ~/calibration/analysis-scripts (four_scenarios.py computes KGE, r,
+  beta, gamma, NSE, mean error, RMSE, annual peak ratio, negative flows; skill_sheets.py draws hydrograph sheets).
+  CalibrationProblem.loss is timing (+ shape_weight * (1 - r)); a peak or gamma loss needs adding.
+- Prepared inputs to reuse: ~/calibration/inputs/2000-2003 and ~/calibration/inputs/2004-2007 (gauges, network subset,
+  grid weights). Spin up from July of the year before. ERA5 hourly 1940-2024 in ~/river-forecast-system-v3/forcings.
+- Routing validity: with x up to 0.49 (MAX_STABILIZED_X) river-route splits rivers into sub-reaches; equal sub-reaches
+  resolve every river only for x <= 3/8 and subcycles for x <= 1/3; high x costs routing time.
+- Speed: about 2 s per parameter set for 4.5 hourly years of 1.85 million rivers with 15 sets at once on 2 threads each.
+
+==========================================================================================================
+CONVENTIONS THE USER ASKED FOR
+==========================================================================================================
+
+- One folder per effort, readable names, no timestamps: ~/calibration-phase2-x/fits/<period>_<what>/ etc.
+- Scripts take --inputs (shared prepared inputs) and --run (a new folder that must not exist); nothing is overwritten.
+- Fit on one period, always score on held-out years, and show hydrographs of improved and worsened gauges.
+- Print the fitted equations after every cycle. Keep a PROMPT.txt of the prompts in this folder.
+
+==========================================================================================================
+SESSION 1, October 17, 2026
+==========================================================================================================
+
+Prompt (quoted exactly): "/goal. minimize mean error or another metric of your choice by calibrating x in several
+breakpoints by river size"
+
+- Metric chosen: x cannot change the mean error. Routing conserves volume, so the mean error and KGE beta are the same
+  whatever x is (confirmed: the relative ME was identical to three decimals in every band). The default loss is the
+  KGE distance without its volume term, the mean over gauges of sqrt((r-1)^2 + (gamma-1)^2), at gauges >= 1,000 km^2
+  whose start correlates >= 0.5 at a lag inside +-10 days. --loss kge and --loss nnse (1 - 1/(2 - NSE)) are options.
+- Code added (river-route, uncommitted): calibration.PiecewiseX (x at knots of drainage area, linear in log area, k
+  given), metrics.paired_moments (NaN-aware moments of many series -> KGE parts and NSE), examples/calibrate_x.py
+  (coordinate descent of x per knot, k held at --k-from, validation against v3 baseline and the start, and a
+  hydrographs/ folder in the layout of ~/calibration/analysis-scripts/skill_sheets.py), 2 tests, docs.
+- Short test (9 months of 2002-2003, knots 1,000 and 100,000 km^2, grid 0/0.15/0.3/0.45, k of P13): every knot went to
+  x = 0, the floor. Loss 0.804 -> 0.794; median gamma 0.985 -> 0.973, median NSE -0.092 -> -0.079, mean |lag| unchanged
+  (1.989 -> 1.987). Held-out Apr-Jul 2007: loss 1.002 -> 0.987, median KGE 0.084 -> 0.085, NSE -0.509 -> -0.494.
+  So with P13's k, the gauges want more attenuation than x = 0 gives (a reach's spread k^2(1-2x) is at most k^2).
+  x = 0 is the floor: the user rules out negative x entirely ("negative x is not a valid choice for muskingum under
+  any circumstances"); river-route refuses it on purpose. More attenuation than x = 0 must come from k or the runoff.
+
+Full fit: fits/2000-2003_x-5knots_0-0.45_kge-shape_k-P13 (log in logs/, 421 s). Knots 100, 1e3, 1e4, 1e5, 1e6 km^2
+fitted x = 0, 0, 0, 0, 0.2; the 1e6 knot was not identifiable (5 gauges, loss flat to 1e-4) and kept its start.
+2,793 gauges >= 1,000 km^2 scored. Loss (mean sqrt((r-1)^2+(gamma-1)^2)) 0.5879 -> 0.5818 on 2000-2003.
+Held out 2004-2007, 2,780 gauges, v3 baseline / P13 x 0.2 / P13 + fitted x (medians unless noted):
+  loss (mean)      0.596 / 0.613 / 0.606     KGE   0.299 / 0.303 / 0.308     NSE   0.100 / 0.112 / 0.122
+  r                0.621 / 0.638 / 0.642     gamma 0.980 / 1.052 / 1.043     annual peak ratio 0.837 / 1.015 / 0.993
+  relative ME     -0.185 / -0.185 / -0.185 (x cannot change it)              mean |lag| 1.916 / 1.164 / 1.167 days
+Reading of this result (corrected by the user): x = 0 everywhere is NOT a calibrated x. The fit drove every
+identifiable knot to the floor because damping peaks lowers gamma, which is high from the runoff (ERA5 over-variable),
+so x was compensating for runoff error, not describing attenuation. The user: "setting all x to zero is meaninless. that
+is incorrect. its trying to compensate for bias. don't use x=0 everywhere when moving to the next phase."
+Do NOT carry x = 0 into phase 3. Keep x at 0.2 (the v3 value) unless a fit isolates attenuation from runoff error.
+
+Curiosity test (user: "try testing on places where gamma is close to 1 just for fun"): --start-gamma 0.9 1.1, fit
+fits/2000-2003_x-5knots_0-0.45_kge-shape_k-P13_gamma-0.9-1.1, 575 gauges (497 held out). Same answer, x = 0 at every
+identifiable knot, loss 0.3170 -> 0.3135. gamma barely moved (median 0.992 -> 0.984); the gain came from r
+(0.694 -> 0.697) and NSE (0.281 -> 0.295). Held out: loss 0.334 -> 0.331, KGE 0.474 -> 0.477, |lag| unchanged.
+Reading: the push is from correlation, plausibly smoothing the hour-to-day flashiness of ERA5 runoff, which has no
+hillslope delay, so it is still compensation for the runoff, not channel attenuation. Not for use in phase 3.
+
+(Both fit folders and their logs above were deleted at the user's request on 2026-10-17; the numbers are kept here.)

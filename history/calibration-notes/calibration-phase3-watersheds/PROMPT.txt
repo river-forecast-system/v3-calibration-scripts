@@ -1,0 +1,164 @@
+PHASE 3: CALIBRATING WATERSHED BY WATERSHED SO THAT NO GAUGE GETS WORSE
+Planned October 17, 2026, to follow phase 2 (~/calibration-phase2-x). Read ~/calibration/SUMMARY.md first.
+
+==========================================================================================================
+THE PROMPT THAT STARTED THIS PHASE (quoted exactly)
+==========================================================================================================
+
+"write a large summary of your work to the calibration folder. significant work was finished here so it should be
+completely documented. then we will clear the context and begin a second phase calibration. we are currently in pursuit
+of the global best option. next i want to design a separate calibration script that tunes each region individually to
+achieve the strongest fit possible on every gauge such that calibration always improves the performance on gauges and
+none should decrease. we should also explore iterative testing on x by reach size to determine the baseline best amount
+of attenuation to place on rivers. this is 2 next phases of calibration. lets begin with x. then regional first
+calibration. lets make separate directories for each of these efforts. these calibration scripts need to be
+reapplicable to future model versions. write this prompt to the directory made for x calibration and for the watershed
+level calibrating. be sure to include our first several messages of conversation and idea brainstorming from this
+thread in the current calibration folder. these records of prompts and conversation should go in a PROMPT.txt file in
+each folder."
+
+==========================================================================================================
+WHAT THIS PHASE IS FOR
+==========================================================================================================
+
+A separate calibration script that tunes each region individually to achieve the strongest fit possible at every gauge,
+such that calibration always improves the performance at gauges and none decreases. It starts from the global best of
+phase 1 (and the x of phase 2) and refines it locally. It must be reapplicable to future model versions.
+
+==========================================================================================================
+HANDOFF FROM PHASE 1 (what makes this possible, and what to watch)
+==========================================================================================================
+
+- Regions are separate basins. TDX-Hydro regions (TDXHydroRegion in the hydrography metadata) are whole drainage
+  basins, so a region's parameters change only its own gauges, and every region can be fitted at the same time in the
+  same routing runs (calibrate_k_search.py already fits region multipliers this way).
+- Within a region, a gauge sees only the rivers upstream of it. In DFS order a river's watershed is the run of rows
+  from riverIndex - upstreamCount to riverIndex. So a guarantee that no gauge gets worse can be built by calibrating
+  nested gauges from upstream down: tune only the rivers between a gauge and the gauges upstream of it (its
+  inter-gauge area), scored at that gauge, accepting a change only if it improves that gauge. Changing those rivers
+  cannot touch any upstream gauge, and the downstream gauges are tuned after, with them fixed. Rivers upstream of no
+  gauge keep the global equations.
+- Phase 1 found regional multipliers are the largest gain (split by river size, best at 1,000 km^2), and freer
+  regional multipliers kept generalizing (restricting to regions of >= 40 gauges was worse), but a third size class
+  overfit: per-gauge tuning must be judged on held-out years, and "no gauge decreases" should hold on the held-out
+  years, not only on the fitted ones.
+- The timing metric (lag of best cross-correlation) jumps gauge by gauge where the correlation curve is flat or has two
+  peaks; for a per-gauge guarantee use something steadier (event peak timing, KGE and its parts, NSE) or combine
+  several, and decide what "performance" must not decrease.
+- About 14% of gauges sit at the edge of the +-10 day lag window and many have runoff or record errors (zero flow,
+  groundwater-fed baseflow, regulation): decide which gauges a guarantee applies to.
+- Lakes: lake reaches (lake_edits.json in the hydrography mods) behave very differently; phase 1 used a multiplier of
+  0.045 on their celerity.
+
+==========================================================================================================
+TOOLS AND DATA ALREADY IN PLACE
+==========================================================================================================
+
+- river-route (~/code/river-route, uncommitted): river_route.calibration (PiecewiseParameterization with CelerityFactor
+  multipliers by any grouping of rivers, CalibrationProblem with prepare/simulate/evaluate and set_gauge_weights,
+  Gauges, HeldRunoff), river_route.network.streams.subset_network_to_rivers, river_route.metrics (numba).
+- Scripts: examples/calibrate_k_search.py (region and region_size factors fitted per region at once),
+  examples/compare_kge.py, ~/calibration/analysis-scripts (skill tables, hydrograph sheets, figures).
+- Inputs: ~/calibration/inputs/2000-2003 and 2004-2007; ERA5 hourly 1940-2024; gauges in ~/data/river-gauges.sqlite.
+
+==========================================================================================================
+CONVENTIONS THE USER ASKED FOR
+==========================================================================================================
+
+- One folder per effort with readable names, no timestamps; --inputs and --run; nothing overwritten.
+- Fit on one period, score on held-out years, show hydrographs of improved and worsened gauges.
+- Keep a PROMPT.txt of the prompts in this folder.
+
+==========================================================================================================
+HANDOFF FROM PHASE 2 (x), October 17, 2026
+==========================================================================================================
+
+The phase 2 fit (~/calibration-phase2-x/fits/2000-2003_x-5knots_0-0.45_kge-shape_k-P13) put x = 0 at every knot it
+could see. The user rejected that: x = 0 is the fit compensating for the runoff's bias in variability, not a real
+attenuation. Do not use x = 0 everywhere in this phase; keep x = 0.2 unless told otherwise. Muskingum x is never
+negative (river-route refuses x < 0 on purpose).
+
+==========================================================================================================
+USER DIRECTION, October 17, 2026 (quoted exactly)
+==========================================================================================================
+
+"there is no such thing as overfit when we're calibrating to the gauge data in this context. we're trying to exactly
+fit the gauge data. we should calibrate on longer and longer time periods."
+
+So in this phase: the goal is the closest fit to every gauge's record. Held-out years are not used to accept or reject
+changes, and "no gauge gets worse" is judged on the period being fitted. Instead of splitting fit and test years,
+calibrate on progressively longer periods (each fit starting from the last), toward the full gauge record.
+
+==========================================================================================================
+USER DIRECTION, October 17, 2026: the metric (quoted exactly)
+==========================================================================================================
+
+Asked whether "fits the gauge" and "no gauge gets worse" should be judged by KGE or NSE: "use kge."
+
+==========================================================================================================
+WHAT WAS BUILT, October 17, 2026
+==========================================================================================================
+
+~/code/river-route/examples/calibrate_watersheds.py (uncommitted): one celerity multiplier per stretch between a gauge
+and the gauges upstream of it, on top of P13 (x 0.2), fitted level by level from upstream down, each stretch accepted
+only where every gauge on its river keeps at least its starting KGE. A gauge its own stretch cannot bring back to its
+start returns its whole watershed to the start and is refitted alone. run_stages.sh in this folder runs the periods
+2000-2003, 2000-2007, 1990-2009, 1970-2024, 1940-2024, each starting from the last. The 2000-2003 gauges form 24
+levels (7,340 stretches at level 0, one at each of the last three).
+
+==========================================================================================================
+USER DIRECTION, October 17, 2026 (quoted exactly)
+==========================================================================================================
+
+"/goal. run the script beginning on the mississippi and incrementally calibrate from upstream to downstream. use
+equations still but we're tailoring those equations to the region. use more breakpoints as needed."
+
+Done: examples/calibrate_region_equation.py fits the basin its own piecewise celerity equation band by band from small
+drainage areas up, splitting bands where a breakpoint raises mean KGE; calibrate_watersheds.py then ran on top of it.
+Runs: fits/mississippi_2000-2003_equation (12 knots) and fits/mississippi_2000-2003_equation_stretch-multipliers.
+The gauge database has no USGS gauge above 55,530 km², so the Mississippi's gauges stop at ~49,000 km² (no main stem).
+
+==========================================================================================================
+USER DIRECTION, October 17, 2026 (quoted exactly)
+==========================================================================================================
+
+"i want you to try to pair the gauges with the rivers and fetch more usgs data. keep your data separate for now until i
+can review the accuracy of the pairings but proceed fetching and pairing then rerunning the evaluation."
+
+Done: ~/code/river-gauge-data/data/old/usgs-added-gauges (README.md there), scripts in usgs-scripts/. Inputs 2000-2003_with-usgs-added and
+mississippi_2000-2003_with-usgs-added; fits mississippi_2000-2003_with-usgs-added_equation(_stretch-multipliers);
+evaluations/ score every fit on all 2,116 Mississippi gauges by provider.
+
+==========================================================================================================
+USER GOAL, October 17, 2026 (quoted exactly)
+==========================================================================================================
+
+"try various permutations of equations which preserve a physically plausible range of celerity"
+
+Done (run_plausible_equations.sh; evaluations/mississippi_2000-2003_with-usgs-added_plausible-equations/summary.txt):
+eight equations, celerity held to 0.2-2.0 m/s (two at 0.3-1.5), lakes exempt, each followed by stretch multipliers held
+to the same range. New: examples/calibrate_region_forms.py (scaled P13, power, log-quadratic, fitted to all gauges with
+each decade of area weighted equally or each gauge), --max-slope in calibrate_region_equation.py, --revert children in
+calibrate_watersheds.py. Median KGE of 2,116 Mississippi gauges, 2000-2003: v3 0.221, P13 0.217, unbounded fit 0.280
+(24.6% of rivers at 0.05 or 2.5 m/s); best plausible = knots per decade, slope <= 0.3 m/s per decade, breakpoints added,
+then stretches: 0.273 (0% outside 0.2-2.0). Equations alone all score 0.17-0.22: the objective is nearly flat within
+plausible speeds; stretches do the work. Decade weighting lowers the median (favours the few large-river gauges).
+--revert children barely helps (445 vs 459 stretches reverted).
+
+==========================================================================================================
+USER REQUEST, October 19, 2026: ERA5-Land
+==========================================================================================================
+
+"use the runoff downloading script example in ~/code/v3-model-scripts and get me a few years of era5 land data
+overlapping where you're doing these calibration experiments. i want to know if that forcing works better."
+
+Done: era5land-scripts/ (download over the Mississippi box, de-accumulate from 00 UTC into yearly zarr, 0.1 degree grid
+weights with the v3 gridweights functions). Data: ~/data/era5-land/mississippi (raw 5.2 GB, zarr 3.5 GB, 1999-07 to
+2003-12). Inputs: inputs/mississippi_2000-2003_with-usgs-added_era5land; --forcings on the loader and scripts.
+Median KGE of 2,116 gauges, 2000-2003, ERA5 -> ERA5-Land: v3 0.221 -> 0.282, P13 0.217 -> 0.276, best plausible fit
+0.273 -> 0.331; refitting the equation and stretches on ERA5-Land also gives 0.331 (celerity barely depends on which
+forcing). beta 0.81 -> 0.86, r 0.47 -> 0.51.
+October 20, 2026: ERA5-Land extended, at the user's request, to 1996-07 through 2006-12 (126 months, raw 12 GB, zarr
+8.5 GB, yearly stores 1996 (Jul-Dec spin-up) to 2006). The CDS rejected parallel requests ("maximum number queued
+requests"), so downloads run one request at a time, ~4-5 minutes a month. The old Jul-Dec 1999.zarr was deleted, as the
+user asked, and 1999 rebuilt whole.

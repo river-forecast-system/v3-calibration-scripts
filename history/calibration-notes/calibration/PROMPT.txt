@@ -1,0 +1,209 @@
+PHASE 1: GLOBAL CALIBRATION OF MUSKINGUM K AND X
+Prompts and brainstorming of the conversation that produced this folder, October 14-17, 2026.
+The user's prompts are quoted exactly as typed. The assistant's replies are condensed to the ideas they contributed.
+See SUMMARY.md for what was done and found.
+
+==========================================================================================================
+1. OPENING PROMPT
+==========================================================================================================
+
+USER:
+"i want to think about how to run a calibration experiment using this repo. i don't think its possible to calibrate the
+routing by comparing to gauges naively. there are infinite permutations of k and x if every river is evaluated
+independent of the rest of the rivers in the watershed, let alone the world. also, because rivers attenuate over time and
+space, its not necessarily possible to use reverse routing or run permutations to solve for a single solution which is
+definitive. there are too many equivalent states. i would like to generalize the relationship for calulating k and x
+based on land cover and stream order and drainage area and local slopes. then i want to calibrate the optimal solution
+based on tuning the parameters of those regression equations which lead to best fits on the gauges. we will want to
+evaluate primarily timing errors. the issue of calibrating the runoff inputs is a separate problem."
+
+ASSISTANT (brainstorm, condensed):
+- Why per-reach calibration fails, made precise: a Muskingum reach is a linear filter whose impulse response has mean
+  delay k and variance k^2(1-2x) (the moments river-route's stabilization already preserves). Along a path the means and
+  variances add, so a gauge sees, for runoff entering at each catchment j, only T_j = sum of k along the path and
+  V_j = sum of k^2(1-2x), weighted by where runoff falls. That is the equifinality. Regionalization (a few coefficients
+  of equations of attributes, shared by every river, fitted at many gauges; Samaniego et al. 2010, MPR) makes it
+  identifiable.
+- Parameterize celerity c and diffusivity D rather than k and x: k = L/c and, from Muskingum-Cunge,
+  x = 1/2 - D/(cL), D = Q/(2 B S0), so the variance per reach is 2DL/c^3 (the advection-diffusion analogue).
+  Regress log c and log D on log area, log slope, land cover. Stream order is collinear with area; land cover mostly
+  changes runoff timing, so it can fit for the wrong reason; clipping x at 0 makes flat regions for optimizers.
+- Timing objectives independent of magnitude: lag of the best cross-correlation (refined by a parabola), event peak
+  timing errors, and a shape term (correlation after alignment, or width ratios) that is what constrains x.
+- Confounders: no hillslope delay in the runoff (it gets absorbed into k at small gauges), daily resolution cannot
+  resolve small basins, regulated basins, nested gauges (gauge-to-gauge calibration with observed boundary inflow would
+  bypass runoff timing errors), and observation days that may be local rather than UTC.
+- Experiment design: gauge selection, spatial and temporal hold-out, derivative-free optimizers (DDS, CMA-ES, SCE-UA),
+  and an analytic pre-screen of the mean lag (runoff-weighted mean path travel time) before routing.
+- What the repo would need: subsetting to gauged basins, catchment runoff aggregated once, an in-memory discharge writer,
+  dt_routing auto with sub-reaches and subcycles for validity; a Router that accepts a Network and in-memory runoff,
+  a boundary inflow forcing, and timing metrics.
+
+==========================================================================================================
+2. SIMPLIFY THE PARAMETERIZATION
+==========================================================================================================
+
+USER:
+"i agree with your recapitulation of my ideas. several of thse things are worth pursuing. i desire to come up with a
+simpler parameterization of k and x first. more sophisticated means should be attempted but we'll delay those for the
+next model version. the object currently is to try improvements based on largely the same basis currently existing.
+just coming up with regional equations for k and x would suffice for now. i want to constain this to x values between
+0.05 and 0.45 to improve the speed of the routing using probably something sigmoid shaped or hyperbolic tangent shaped.
+i want k to have a maximum equivalent flood wave celerity of about 1 m/s considering we're using static parameters. the
+largest flood celerities would be between 1.5 and 2 if we were using dynamic parameterizations."
+
+ASSISTANT (condensed):
+- celerity = c_min * (c_max / c_min) ** sigmoid(a0 + a1*log10(A/A_med) + a2*log10(S/S_med)), k = L / celerity, so the
+  ceiling on celerity is a floor on k; x = 0.25 + 0.20 * tanh(b0 + b1*a + b2*s + b3*log10(L/L_med)), held in
+  (0.05, 0.45). Global slopes with regional intercepts to stay identifiable.
+- Flag: river-route's validity code resolves every river with equal sub-reaches only for x <= 3/8, and with subcycles
+  only for x <= 1/3; x up to 0.45 means up to 10 sub-reaches and the unequal-split path.
+
+==========================================================================================================
+3. HOW TO BUILD THE CALIBRATION STEP
+==========================================================================================================
+
+USER:
+"lets start first on creating an alternate class or method on router for caling the calibration step. it will need to
+have a lookup of what gauges bleong to which rivers and be able to calculate gradients on k and x. i want the network to
+be restabilized every iteration. i want the calibration period to be about 20 years. i want to run multiple routing tests
+independently on multiple separate tasks which each might want multiple threads to explore the feature space faster.
+what is the best way to do this? should we write code here or should we incorporate river-route into the loss function
+of a machine learning package so we can use their gradient and solver infrastructure? what are the options?"
+
+ASSISTANT (condensed):
+- Options: (A) rewrite routing in JAX/PyTorch (memory of reverse mode over 20 hourly years, losing the SIMD kernel,
+  integer sub-reach counts not differentiable); (B) wrap river-route as a custom autograd op with a hand-written backward
+  pass; (C) exact gradients in river-route: forward sensitivity (the tangent is the same recurrence routing an extra
+  source, one pass per coefficient) or the adjoint (routing upstream, backward in time, in reverse DFS order, one pass
+  for every reach's gradient); (D) derivative-free, batch-parallel optimization (CMA-ES, DDS, SPSA) needing no kernel
+  change.
+- Recommended D now, C then B for neural-network parameterizations later.
+- Parallelism: persistent workers holding the period's runoff, each routing on its own threads; memory, not compute,
+  binds, so route year by year carrying the channel state and keep only the gauge rows.
+
+==========================================================================================================
+4. SIZING
+==========================================================================================================
+
+USER:
+"determine the number of gauged rivers by looking at the contents of ~/data/river-gauges.sqlite the runoff timestep is
+going to be hourly and we need to evaluate at daily step. this will run on a single large computer."
+
+ASSISTANT (condensed): 35,769 locations, 25,041 assigned to a river, 22,128 rivers with discharge, about 12,500 rivers
+covering any 20-year window. Hold the gridded runoff at the cells the network touches rather than catchment series;
+route sets in lockstep; average hourly discharge to daily means; beware observation days in local time.
+
+USER:
+"i want to do a 5 year period not 20. lets do around 2000-2004. the network files are found at
+~/river-forecast-system-v3."
+
+ASSISTANT (condensed): 14,959 gauges span 2000-2004, 12,121 rivers are in the v3 network (about 2,500 gauged IDs are
+not), the union upstream of them is 1,825,964 rivers fed by 78,308 ERA5 cells (16.5 GB of hourly runoff for six years).
+Filtering gauges barely shrinks the network. The hydrography has area, length, and stream order but no slope.
+
+USER:
+"this machine has enormous 512 memory and 30 cores. ignore slope for now. ignore the mismatched gauges for now."
+
+==========================================================================================================
+5. THE REST OF THE PHASE, IN ORDER
+==========================================================================================================
+
+USER: "the metrics probably should be compiled to numba jit functions because some of those could take quite a long
+time. in fact we should just as soon make all of them numba functions. might as well."
+
+USER: "why does the cli fail? i get unable to import main"
+
+USER: "can we change the pyproject toml to know it is a callable script instead of putting things inside the main
+function?"
+  (Answer: no; console scripts must name a callable, so main() stays.)
+
+USER: "i'm running the calibration script. how does it work? why does it take 2 minutes per evaluation cycle? that should
+be seconds i think."
+  (Answer: 2 x 10^12 river-steps per generation; a third of the time was lost to lockstep waves; offered a coarser step,
+  a queue of workers, and a shorter spin-up.)
+
+USER: "make the changes except for a coarser routing step."
+
+USER: "i want it to print what the determined best fit equation is for k and x after each cycle."
+
+USER: "i want to make the evaluation period shorter to 4 years and the upper bound on celerity should be 1.25 and the
+lower bound 0.3"
+
+USER: "this didn't work as well. lets allow the range of k to go lower again. lets constrain a minimum of 0.15"
+
+USER: "so far more iterations hasn't found anything better than the first iteration. that either means it doesn't work
+or there isn't actually any fitting going on, just a 1 shot is enough."
+  (Answer: it found a real correction, celerity rising with area, but most gauges carry no timing signal, many sit at
+  the lag window's edge, 1 - r measures runoff, and x is not identifiable from daily timing.)
+
+USER: "make updates and try again as you determine is best."
+
+USER: "run it and evaluate and iterate as needed."
+
+USER: "i want to calculate kge on all gauges before and after your best identified calibration for both the shorter
+years you calibrated on and also the full years separately"
+  (Full years chosen: all ERA5 years 1940-2024.)
+
+USER: "cancel. i want the test period first."
+
+USER: "i want to see a more complete breakdown of kge improvment. thisshows nothing. also show your timing metric
+improvement"
+
+USER: "also show me the kge if i run with dt_routing 3600 and Flase on subreaches and substeps before and after using the
+calibrated k and x. show me other metrics as well for all 4 scenarios such as mean error and pearson r and others you
+recommend."
+
+USER: "how are you calculating the mean lag that you reduced?"
+
+USER: "i'm not convinced this is any better. show me hydrographs at the places where the data theoretically got better
+and worse."
+
+USER: "ok why the fuck are there 5 different validation folders? none of these are intelligable. this is absolutely
+incomprehensible naming"
+  (Led to this folder's layout: one root, readable names, --inputs and --run instead of timestamped folders.)
+
+USER: "yes reorganize and update the scripts"
+
+USER: "use your current best and try calibrating again on a new time period to see if you get the best answer. try using
+multiple different equations if necessary. save what we currently have and print them out now so i can see it.."
+
+USER: "does this not also account for calibrating x at the same time?"
+  (Answer: no; x was fixed at 0.2 because the mean delay of a reach is k whatever x is.)
+
+USER: "what is your best set of equations so far?"
+
+USER: "i want you to try to calibrate just the smaller streams k first then the larger streams incrementally. use
+multiple separate equations. only update k on rivers with the area qualifying for the incremental equation's range. i
+don't like hearing that the largest rivers are 2-3 days early. the fastest celerity should not be so high. i want to see
+c capped at 1.1. larger rivers should get slower c because they end up on flatter terrain."
+
+USER (goal): "get the lowest timing error you can. continue to iterate. increase the cap on celerity and decrease the
+lower bound. allow more breakpoints. try using additional physical parameters in some or all of the groups. try at least
+5 more permutations of fits."
+
+USER: "give me a status report"
+USER: "check in"
+USER: "continue the previous commands"
+
+USER: "i want to see several batches of hydrographs like you've made on earlier iterations. show me several sheets of
+gauges with improvement to skill scores and with decreased skill."
+
+USER: "make me figures for the best attempt so far"
+
+==========================================================================================================
+6. THE PROMPT THAT CLOSED THIS PHASE
+==========================================================================================================
+
+USER:
+"write a large summary of your work to the calibration folder. significant work was finished here so it should be
+completely documented. then we will clear the context and begin a second phase calibration. we are currently in pursuit
+of the global best option. next i want to design a separate calibration script that tunes each region individually to
+achieve the strongest fit possible on every gauge such that calibration always improves the performance on gauges and
+none should decrease. we should also explore iterative testing on x by reach size to determine the baseline best amount
+of attenuation to place on rivers. this is 2 next phases of calibration. lets begin with x. then regional first
+calibration. lets make separate directories for each of these efforts. these calibration scripts need to be
+reapplicable to future model versions. write this prompt to the directory made for x calibration and for the watershed
+level calibrating. be sure to include our first several messages of conversation and idea brainstorming from this
+thread in the current calibration folder. these records of prompts and conversation should go in a PROMPT.txt file in
+each folder."
