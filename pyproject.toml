@@ -11,6 +11,9 @@ dependencies = [
     "torch==2.14.1",
     "pandas==3.0.6",
     "matplotlib>=3.11.2",
+    "numpy",
+    "scipy",
+    "zarr",
     "eccodeslib>=2.50.0.34",
     "cdsapi>=0.7.7",
 ]

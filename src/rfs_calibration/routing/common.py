@@ -5,7 +5,7 @@ equations and their factors, and the scores. Moved here from the experiment scri
 (calibrate_k_x, calibrate_k_incremental, calibrate_k_search, validate_era5, compare_kge and calibrate_watersheds of
 rfs-v3-scripts' 1_prepare_inputs/5_routing_calibration), whose production scripts imported them from one another.
 
-Every script reads the hydrography (--hydrography) and the routing folder (--routing) that 1_inputs/ writes:
+Every script reads the hydrography (--hydrography) and the routing folder (--routing) that inputs/ writes:
 
     routing/global/routing_reference.parquet     the network, with the reference k (0.5 m/s) and x (0.2)
     routing/global/gridweights_<grid>_global.nc  the grid weights, ERA5 or ROUTING_GRID, in the network's order
@@ -30,7 +30,7 @@ from rfs_calibration.routing.gauge_db import daily_means, query, read_gauges
 
 logger = logging.getLogger('rfs_calibration.routing')
 
-# the routing files 1_inputs/ writes, which every calibration reads
+# the routing files inputs/ writes, which every calibration reads
 REFERENCE_NETWORK = 'routing_reference.parquet'
 REFERENCE_CELERITY = 0.5  # m/s, the celerity of the reference k, the v3 network every fit is compared with
 REFERENCE_X = 0.2
@@ -175,7 +175,7 @@ def starting_theta(args, parameterization: PiecewiseParameterization) -> np.ndar
     theta = parameterization.default_theta(0.5)
     if not args.start_from:
         return theta
-    best = json.loads((args.start_from.expanduser() / 'best.json').read_text())
+    best = json.loads(args.start_from.expanduser().read_text())
     if best.get('kind') != 'piecewise':
         raise ValueError(f'{args.start_from} is not a piecewise fit')
     knots = np.log10(best['knots_km2'])
@@ -338,13 +338,13 @@ def summary(table: pd.DataFrame, window: str, sets: list[str]) -> str:
 # from calibrate_watersheds.py
 # ----------------------------------------------------------------------------------------------------
 def base_celerity(args, network, metadata, lakes, start_from: Path | None) -> np.ndarray:
-    """(n,) the celerity of each river of the network: the global equations of --base, replaced by the celerity of the
-    earlier fit start_from on every river that fit has."""
-    best = json.loads((args.base / 'best.json').read_text())
+    """(n,) the celerity of each river of the network: the regional equations of --equations, replaced by the
+    celerity of the earlier fit start_from on every river that fit has."""
+    best = json.loads(args.equations.read_text())
     if best.get('kind') != 'piecewise':
-        raise ValueError(f'{args.base} is not a piecewise fit of calibrate_k_search.py')
+        raise ValueError(f'{args.equations} is not a piecewise fit of regional_equations.py')
     if best['fixed_x'] != args.fixed_x:
-        raise ValueError(f'--base has x {best["fixed_x"]}, and this run --fixed-x {args.fixed_x}')
+        raise ValueError(f'--equations has x {best["fixed_x"]}, and this run --fixed-x {args.fixed_x}')
     parameterization = PiecewiseParameterization.from_table(
         metadata,
         network.river_ids,
@@ -359,7 +359,7 @@ def base_celerity(args, network, metadata, lakes, start_from: Path | None) -> np
         if not np.allclose(earlier['x'], args.fixed_x):
             raise ValueError(f'{start_from} was fitted with another x than --fixed-x {args.fixed_x}')
         earlier = earlier.set_index('riverId')['celerity'].reindex(network.river_ids).to_numpy()
-        logger.info(f'{np.isfinite(earlier).sum()} rivers start from {start_from}, the rest from --base')
+        logger.info(f'{np.isfinite(earlier).sum()} rivers start from {start_from}, the rest from --equations')
         celerity = np.where(np.isfinite(earlier), earlier, celerity)
     return celerity
 

@@ -1858,9 +1858,12 @@ dependencies = [
     { name = "duckdb" },
     { name = "eccodeslib" },
     { name = "matplotlib" },
+    { name = "numpy" },
     { name = "pandas" },
     { name = "river-route" },
+    { name = "scipy" },
     { name = "torch" },
+    { name = "zarr" },
 ]
 
 [package.dev-dependencies]
@@ -1875,9 +1878,12 @@ requires-dist = [
     { name = "duckdb", specifier = ">=2.0.0" },
     { name = "eccodeslib", specifier = ">=2.50.0.34" },
     { name = "matplotlib", specifier = ">=3.11.2" },
+    { name = "numpy" },
     { name = "pandas", specifier = "==3.0.6" },
     { name = "river-route", editable = "../river-route" },
+    { name = "scipy" },
     { name = "torch", specifier = "==2.14.1" },
+    { name = "zarr" },
 ]
 
 [package.metadata.requires-dev]

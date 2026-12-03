@@ -1,71 +1,98 @@
 """
-Paths, periods, and shared readers of the runoff correction.
+The settings of a run: where its files are (Paths), how the correction is trained (Options), and how many processes
+train it (Compute), and the period every step shares.
 
-Every path is set by an environment variable, which config.sh exports:
+A work folder holds everything a run writes:
 
-    RUNOFF_WORK     the folder the runoff calibration writes: inputs, losses, trials, responses (default
-                    $CALIBRATION/runoff)
-    RUNOFF_INPUTS   the prepared inputs: cells, gauges, ERA5 daily, river weights (default $RUNOFF_WORK/inputs)
-    ROUTING         the routing folder: the calibrated network.parquet the correction is trained against, and the ERA5
-                    grid weights, of 1_inputs/ and 2_routing_calibration/
-    RUNOFF_GRID     the forcing's grid, ERA5 (0.25 degree, the default) or ERA5Land (0.1 degree): its grid weights
-                    gridweights_<grid>_global.parquet and its cell size
-    RUNOFF_FORCINGS the hourly runoff stores the correction trains on and corrects, <year>.zarr (default $ERA5)
-    ERA5            the hourly ERA5 runoff stores, <year>.zarr
-    GAUGE_DB        the gauge database
-    RUNOFF_NETWORK  the network trained against, its k, x and order (default $ROUTING/global/network.parquet)
+    inputs/                     cells, gauges, observed discharge, daily runoff, river weights, basins (inputs.py)
+    losses/                     the reaches between nested gauges and the gauges that may lose water (river_losses.py)
+    responses/<routing>/        each basin's impulse responses, cached: they depend on the routing only (responses.py)
+    trials/<trial>/             a trained correction: each basin's outputs, the scores, and the exported model
 """
 
-import os
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-
-def _path(name: str, default: Path) -> Path:
-    return Path(os.environ.get(name, default)).expanduser()
-
-
-CALIBRATION = _path('CALIBRATION', Path('~/data/rfsv3/calibration'))
-WORK = _path('RUNOFF_WORK', CALIBRATION / 'runoff')
-GLOBAL = _path('RUNOFF_INPUTS', WORK / 'inputs')
-TRIALS = WORK / 'trials'
-ROUTING = _path('ROUTING', Path('~/data/rfsv3/routing'))
-# the calibrated routing the correction trains against, 2_routing_calibration/5_routing_parameters.py; pipeline.sh
-# points it at the first pass, network_pass1.parquet
-NETWORK = _path('RUNOFF_NETWORK', ROUTING / 'global' / 'network.parquet')
-GRID = os.environ.get('RUNOFF_GRID', 'ERA5')
-GRID_STEP = {'ERA5': 0.25, 'ERA5Land': 0.1}[GRID]  # degrees; x_index from 0 east, y_index from 90 north
-WEIGHTS = ROUTING / 'global' / f'gridweights_{GRID}_global.parquet'  # its columns: river_id, x_index, y_index, area_sqm
-# the forcings trained on and corrected; named ERA5 where the code was written for it, whichever grid it is
-ERA5 = _path('RUNOFF_FORCINGS', _path('ERA5', Path('~/data/rfsv3/forcings/era5')))
-GAUGE_DB = _path('GAUGE_DB', Path('~/data/river-gauge-data/data/river-gauges-20261025.duckdb'))
-
 # 1950 spins the channels and the lagged features up; every later year is either trained on or held out
 DAYS = pd.date_range('1950-01-01', '2024-12-31', freq='D')
 HELD_OUT_BLOCKS = [(1956, 1960), (1971, 1975), (1986, 1990), (2001, 2005), (2016, 2020)]
-# training years set aside to choose a design per basin: 7 of the 49 training years, 14.7% of their observations
-VALIDATION_YEARS = [1965, 1966, 1981, 1982, 1996, 1997, 2011]
+GRID_STEPS = {'ERA5': 0.25, 'ERA5Land': 0.1}  # degrees; x_index from 0 east, y_index from 90 north
 
 
-def period_masks(validation: bool = False) -> dict[str, np.ndarray]:
-    """(days,) masks of each scored period: train is every year from 1951 outside the held-out 5-year blocks, test is
-    the blocks, and test_early and test_late the blocks before and after 1980. validation is VALIDATION_YEARS, which
-    train leaves out when validation is True and includes otherwise."""
+def period_masks() -> dict[str, np.ndarray]:
+    """(days,) masks of the scored periods: train is every year from 1951 outside the held-out 5-year blocks, test is
+    the blocks."""
     years = DAYS.year.to_numpy()
     held = np.zeros(len(DAYS), dtype=bool)
     for first, last in HELD_OUT_BLOCKS:
         held |= (years >= first) & (years <= last)
-    chosen = np.isin(years, VALIDATION_YEARS)
-    return {
-        'train': (years >= 1951) & ~held & ~(chosen & validation),
-        'validation': chosen,
-        'test': held,
-        'test_early': held & (years < 1980),
-        'test_late': held & (years >= 1980),
-    }
+    return {'train': (years >= 1951) & ~held, 'test': held}
 
 
-def read_network(path: Path = NETWORK) -> pd.DataFrame:
-    return pd.read_parquet(path)
+def training_days(train_all: bool) -> np.ndarray:
+    """(days,) the days trained on: every year from 1951 for a production model, else the train period."""
+    return (DAYS.year.to_numpy() >= 1951) if train_all else period_masks()['train']
+
+
+@dataclass(frozen=True)
+class Paths:
+    work: Path  # the run's folder
+    network: Path  # the routing network trained against: riverId, nextRiverId, upstreamCount, muskingumK, muskingumX
+    weights: Path  # the grid weights of the forcing: river_id, x_index, y_index, area_sqm
+    forcings: Path  # the hourly runoff, <year>.zarr, variable ro
+    gauge_db: Path  # the gauge database (river-gauge-data)
+    grid: str = 'ERA5'  # ERA5 or ERA5Land, for the cell positions
+
+    @property
+    def inputs(self) -> Path:
+        return self.work / 'inputs'
+
+    @property
+    def losses(self) -> Path:
+        return self.work / 'losses'
+
+    def responses(self, split_cells: bool) -> Path:
+        return self.work / 'responses' / ('calibrated-splitstem' if split_cells else 'calibrated')
+
+    def trial(self, name: str) -> Path:
+        return self.work / 'trials' / name
+
+
+@dataclass(frozen=True)
+class Options:
+    """How the correction is trained. The defaults are both production runs'; they differ in the first three."""
+
+    split_cells: bool = False  # cut each grid cell into one piece per gauged area its rivers drain to
+    blend: float = 0.0  # S > 0: mix the models of the areas holding at least S of a cell (areas.plan_areas)
+    base_cap: float = 1.0  # the baseflow term at most this many times the cell's mean depth
+    bound: float = 3.0  # the daily multiplier at most this
+    floor: float = 20.0  # and at least 1 / floor
+    hidden: int = 16  # hidden units of each area's MLP
+    event_weight: float = 2.0  # weight of 1 - soft F1 of the days above each gauge's event_quantile
+    event_quantile: float = 0.95
+    out_penalty: float = 0.1  # weight of the corrected depths' squared log ratio to the raw depths
+    penalty: float = 1e-3  # weight of the parameters' squares
+    lr: float = 0.01
+    steps: int = 200  # at most this many Adam steps per area
+    patience: int = 20  # steps without improvement before an area stops
+    train_all: bool = True  # train on every year (production); False holds the test blocks out, to score them
+
+    def __post_init__(self) -> None:
+        if self.split_cells and self.blend:
+            raise ValueError('a split cell belongs to one area: blend needs whole cells')
+
+
+@dataclass(frozen=True)
+class Compute:
+    """How the basins are spread over processes and the GPU; none of it changes the result."""
+
+    jobs: int = 28  # basins trained at once
+    giants: int = 40  # the heaviest basins (cells x gauges), trained in a pool of their own, every level on the GPU
+    giant_jobs: int = 6  # giant basins trained at once, set by memory
+    mps_limit: float = 0.3  # each process's cap on GPU memory, a share of Metal's recommended working set
+    max_pairs: int = 20_000  # (gauge, cell) pairs routed at once in a group of areas
+    max_cells: int = 1_500  # cells whose model inputs a group holds at once
+    max_gauges: int = 2_000  # gauges a group routes at once

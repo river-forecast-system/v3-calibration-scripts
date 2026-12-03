@@ -1,0 +1,784 @@
+<title>RFS v3 Runoff Correction</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single specification column (68ch) with numbered sections, figures breaking slightly wider; a sticky
+   contents rail beside it on wide screens. */
+:root {
+  --paper: #f7f8f9; --sheet: #ffffff; --ink: #18202a; --ink-2: #4a5563; --ink-3: #7a8594;
+  --rule: #d8dde4; --tint: #eef2f6; --water: #1f6f9f; --water-soft: #d6e7f2; --land: #9a6b2f; --land-soft: #f1e5d3;
+  --sage: #4f7a52; --sage-soft: #dfeadf; --warn: #a3412c;
+  --display: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0f1418; --sheet: #151b21; --ink: #e3e8ee; --ink-2: #a9b3bf; --ink-3: #7d8896;
+  --rule: #2a333d; --tint: #1b232b; --water: #6fb3dc; --water-soft: #1c3444; --land: #d4a46a; --land-soft: #3a2d1c;
+  --sage: #8fbf8f; --sage-soft: #1f3122; --warn: #e88a72; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #0f1418; --sheet: #151b21; --ink: #e3e8ee; --ink-2: #a9b3bf; --ink-3: #7d8896;
+  --rule: #2a333d; --tint: #1b232b; --water: #6fb3dc; --water-soft: #1c3444; --land: #d4a46a; --land-soft: #3a2d1c;
+  --sage: #8fbf8f; --sage-soft: #1f3122; --warn: #e88a72; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--paper); color: var(--ink); font: 15.5px/1.6 var(--body); }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; max-width: 1180px; margin: 0 auto;
+  padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (min-width: 1000px) { .page { grid-template-columns: 220px minmax(0, 1fr); } }
+nav.toc { display: none; }
+@media (min-width: 1000px) { nav.toc { display: block; position: sticky; top: calc(24px + env(safe-area-inset-top, 0px));
+  align-self: start; font-size: 13px; line-height: 1.5; } }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+nav.toc a { color: var(--ink-2); text-decoration: none; display: grid; grid-template-columns: 2.2em 1fr; }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--water); }
+nav.toc .n { font-family: var(--mono); color: var(--ink-3); font-size: 12px; }
+main { min-width: 0; max-width: 820px; }
+header.doc { border-bottom: 2px solid var(--ink); padding-bottom: 20px; margin-bottom: 8px; display: grid; gap: 10px; }
+.docid { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--ink-3); text-transform: uppercase; }
+h1 { font: 600 clamp(30px, 5vw, 42px)/1.1 var(--display); margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+.lede { font-size: 17px; color: var(--ink-2); max-width: 66ch; margin: 0; }
+dl.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 24px; margin: 8px 0 0;
+  font-size: 13px; }
+dl.meta div { display: grid; gap: 2px; }
+dl.meta dt { color: var(--ink-3); font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+dl.meta dd { margin: 0; }
+section { padding-top: 34px; scroll-margin-top: 16px; }
+h2 { font: 600 25px/1.2 var(--display); margin: 0 0 12px; display: flex; gap: 14px; align-items: baseline; text-wrap: balance; }
+h2 .n { font: 500 15px var(--mono); color: var(--water); min-width: 2em; }
+h3 { font: 600 17px/1.3 var(--display); margin: 22px 0 6px; letter-spacing: .01em; }
+p, li { max-width: 68ch; }
+p { margin: 0 0 12px; }
+ul, ol.plain { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; }
+code, .mono { font-family: var(--mono); font-size: .88em; }
+code { background: var(--tint); padding: 1px 5px; border-radius: 3px; }
+a { color: var(--water); }
+.eq { font-family: var(--mono); font-size: 14px; background: var(--sheet); border: 1px solid var(--rule);
+  border-left: 3px solid var(--water); padding: 12px 16px; margin: 10px 0 16px; overflow-x: auto; white-space: pre;
+  line-height: 1.7; }
+figure { margin: 18px 0 22px; background: var(--sheet); border: 1px solid var(--rule); padding: 16px; }
+figure .scroll { overflow-x: auto; }
+figcaption { font-size: 13px; color: var(--ink-2); margin-top: 10px; max-width: 76ch; }
+figcaption b { color: var(--ink); font-family: var(--mono); font-weight: 500; font-size: 12px; margin-right: 6px; }
+svg { display: block; max-width: 100%; height: auto; }
+svg text { font-family: var(--body); fill: var(--ink); }
+svg .t2 { fill: var(--ink-2); } svg .t3 { fill: var(--ink-3); }
+svg .mono { font-family: var(--mono); }
+svg .box { fill: var(--sheet); stroke: var(--ink-3); stroke-width: 1.2; }
+svg .boxw { fill: var(--water-soft); stroke: var(--water); stroke-width: 1.2; }
+svg .boxl { fill: var(--land-soft); stroke: var(--land); stroke-width: 1.2; }
+svg .boxs { fill: var(--sage-soft); stroke: var(--sage); stroke-width: 1.2; }
+svg .line { stroke: var(--ink-3); stroke-width: 1.3; fill: none; }
+svg .river { stroke: var(--water); fill: none; stroke-linecap: round; }
+svg .grid { stroke: var(--ink-3); stroke-width: .8; stroke-dasharray: 3 3; fill: none; }
+svg .arrow { fill: var(--ink-3); }
+svg .node { fill: var(--sheet); stroke: var(--ink-2); stroke-width: 1.2; }
+svg .nodew { fill: var(--water); }
+svg .nodel { fill: var(--land); }
+svg .gauge { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.8; }
+svg .held { fill: var(--land-soft); stroke: var(--land); stroke-width: 1; }
+svg .train { fill: var(--water-soft); stroke: var(--water); stroke-width: 1; }
+svg .spin { fill: var(--tint); stroke: var(--ink-3); stroke-width: 1; }
+svg .a1 { fill: var(--water-soft); } svg .a2 { fill: var(--land-soft); } svg .a3 { fill: var(--sage-soft); }
+svg .mix { fill: url(#mixfill); }
+.tablewrap { overflow-x: auto; margin: 10px 0 18px; border: 1px solid var(--rule); background: var(--sheet); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
+th { font: 600 12px var(--body); color: var(--ink-2); background: var(--tint); white-space: nowrap; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tr.pick td { background: var(--water-soft); }
+.tag { display: inline-block; font: 500 11px var(--mono); padding: 1px 6px; border-radius: 3px; border: 1px solid var(--rule);
+  color: var(--ink-2); white-space: nowrap; }
+.tag.kept { color: var(--sage); border-color: var(--sage); }
+.tag.dropped { color: var(--warn); border-color: var(--warn); }
+.note { border: 1px solid var(--rule); background: var(--tint); padding: 10px 14px; font-size: 14px; margin: 12px 0 16px; }
+.cols2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.cols2 > div { min-width: 0; }
+.mod { border-top: 1px solid var(--rule); padding: 8px 0; display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 12px; font-size: 14px; }
+.mod code { background: none; padding: 0; color: var(--water); font-weight: 500; }
+@media (max-width: 520px) { .mod { grid-template-columns: 1fr; gap: 2px; } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#purpose"><span class="n">1</span>Purpose and scope</a></li>
+    <li><a href="#package"><span class="n">2</span>The package</a></li>
+    <li><a href="#data"><span class="n">3</span>Data and periods</a></li>
+    <li><a href="#areas"><span class="n">4</span>Gauged areas</a></li>
+    <li><a href="#features"><span class="n">5</span>Features</a></li>
+    <li><a href="#network"><span class="n">6</span>Network</a></li>
+    <li><a href="#routing"><span class="n">7</span>Routing in training</a></li>
+    <li><a href="#loss"><span class="n">8</span>Loss</a></li>
+    <li><a href="#training"><span class="n">9</span>Training procedure</a></li>
+    <li><a href="#losses"><span class="n">10</span>River losses</a></li>
+    <li><a href="#metrics"><span class="n">11</span>Metrics</a></li>
+    <li><a href="#production"><span class="n">12</span>Production use</a></li>
+    <li><a href="#runs"><span class="n">13</span>The production runs</a></li>
+    <li><a href="#trials"><span class="n">14</span>How the design was chosen</a></li>
+    <li><a href="#open"><span class="n">15</span>Open problems</a></li>
+    <li><a href="#future"><span class="n">16</span>Future work</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="doc">
+  <div class="docid">RFS v3 · calibration · rfs_calibration.runoff · specification</div>
+  <h1>RFS v3 Runoff Correction</h1>
+  <p class="lede">A machine-learned correction of gridded runoff (ERA5, ERA5-Land), trained so that river-route's
+  discharge from the corrected runoff matches observed discharge at about 45,000 gauges. This document specifies the
+  model, its training, its use in production, and the reasoning behind its design.</p>
+  <dl class="meta">
+    <div><dt>Inputs</dt><dd>runoff depth and the time of year only</dd></div>
+    <div><dt>Model</dt><dd>one 25-16-2 MLP per gauged area</dd></div>
+    <div><dt>Training period</dt><dd>1951–2024, daily</dd></div>
+    <div><dt>Production</dt><dd>CPU, PyTorch, hourly forcings</dd></div>
+  </dl>
+</header>
+
+<!-- ============================================================================================ 1 -->
+<section id="purpose">
+  <h2><span class="n">1</span>Purpose and scope</h2>
+  <p>River-route routes gridded runoff through the TDX-Hydro river network with calibrated Muskingum parameters.
+  Routing calibration fixes timing but not volume: most of the remaining error in KGE, its bias ratio β and much of its
+  correlation, comes from the runoff itself. ERA5 is about 16% low on small basins and too flashy on large rivers.
+  The correction changes the runoff and only the runoff. Routing in production stays river-route's, unchanged, except
+  that it must apply the river losses the correction was trained with (section 10).</p>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 760 210" width="760" role="img" aria-label="Production pipeline from hourly runoff to discharge">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker></defs>
+      <rect x="8" y="70" width="116" height="62" rx="4" class="box"/>
+      <text x="66" y="96" text-anchor="middle" font-size="13" font-weight="600">Hourly runoff</text>
+      <text x="66" y="115" text-anchor="middle" font-size="11" class="t2">ERA5 / ERA5-Land, m</text>
+      <rect x="158" y="70" width="116" height="62" rx="4" class="box"/>
+      <text x="216" y="96" text-anchor="middle" font-size="13" font-weight="600">Daily sums</text>
+      <text x="216" y="115" text-anchor="middle" font-size="11" class="t2">+ 90 days before</text>
+      <rect x="308" y="58" width="150" height="86" rx="4" class="boxw"/>
+      <text x="383" y="86" text-anchor="middle" font-size="13" font-weight="600">Area network(s)</text>
+      <text x="383" y="105" text-anchor="middle" font-size="11" class="t2">25 inputs → (m, b)</text>
+      <text x="383" y="122" text-anchor="middle" font-size="11" class="t2">d′ = d·M(m) + c·μ·σ(b)</text>
+      <rect x="492" y="70" width="116" height="62" rx="4" class="box"/>
+      <text x="550" y="96" text-anchor="middle" font-size="13" font-weight="600">Hourly again</text>
+      <text x="550" y="115" text-anchor="middle" font-size="11" class="t2">× d′/d each day</text>
+      <rect x="642" y="70" width="110" height="62" rx="4" class="boxl"/>
+      <text x="697" y="96" text-anchor="middle" font-size="13" font-weight="600">river-route</text>
+      <text x="697" y="115" text-anchor="middle" font-size="11" class="t2">+ river losses → Q</text>
+      <path d="M124 101 H154" class="line" marker-end="url(#ar)"/>
+      <path d="M274 101 H304" class="line" marker-end="url(#ar)"/>
+      <path d="M458 101 H488" class="line" marker-end="url(#ar)"/>
+      <path d="M608 101 H638" class="line" marker-end="url(#ar)"/>
+      <path d="M66 70 V36 H550 V66" class="line" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+      <text x="308" y="30" text-anchor="middle" font-size="11" class="t2">the hourly shape of each day is kept</text>
+      <text x="383" y="170" text-anchor="middle" font-size="11" class="t3">correct_forcings: one corrected &lt;year&gt;.zarr per year, same layout and variable</text>
+      <text x="697" y="170" text-anchor="middle" font-size="11" class="t3">river_losses.parquet</text>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 1</b>Production. The correction works on daily depths; each hour of a day is scaled by that
+    day's corrected over raw depth, so a day keeps its corrected volume and its hourly shape. A day with no raw runoff
+    that is given some spreads it evenly over its hours.</figcaption>
+  </figure>
+  <p>What the correction does not do: it uses no other variables (no precipitation, temperature or snow), it corrects
+  only cells that drain to a fitted gauge (about 61% of routed land), and it does not change the routing parameters.
+  More input variables and other architectures were deferred to a later phase.</p>
+</section>
+
+<!-- ============================================================================================ 2 -->
+<section id="package">
+  <h2><span class="n">2</span>The package</h2>
+  <p><code>rfs_calibration.runoff</code>, in the calibration repository, holds the model and nothing else. Each module
+  prepares one component; a run is a sequence of calls, written out in full in the two scripts that ran production
+  (<code>runoff_calibration/era5.py</code>, <code>runoff_calibration/era5land.py</code>), which <code>pipeline.sh</code>
+  runs after the routing and which take their paths from <code>config.sh</code>. Every step skips the files it has
+  written, so a stopped run continues when started again.</p>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 760 300" width="760" role="img" aria-label="Module dependencies of rfs_calibration.runoff">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker></defs>
+      <text x="10" y="18" font-size="11" class="t3 mono">STEP</text>
+      <rect x="10" y="30" width="140" height="46" rx="4" class="box"/><text x="80" y="50" text-anchor="middle" font-size="13" font-weight="600" class="mono">inputs</text><text x="80" y="67" text-anchor="middle" font-size="11" class="t2">gauges, runoff, weights</text>
+      <rect x="10" y="96" width="140" height="46" rx="4" class="box"/><text x="80" y="116" text-anchor="middle" font-size="13" font-weight="600" class="mono">river_losses</text><text x="80" y="133" text-anchor="middle" font-size="11" class="t2">losing gauges</text>
+      <rect x="10" y="162" width="140" height="46" rx="4" class="boxw"/><text x="80" y="182" text-anchor="middle" font-size="13" font-weight="600" class="mono">trial</text><text x="80" y="199" text-anchor="middle" font-size="11" class="t2">every basin, merged</text>
+      <rect x="10" y="228" width="140" height="46" rx="4" class="boxl"/><text x="80" y="248" text-anchor="middle" font-size="13" font-weight="600" class="mono">production</text><text x="80" y="265" text-anchor="middle" font-size="11" class="t2">export, correct</text>
+      <path d="M80 76 V92" class="line" marker-end="url(#ar2)"/><path d="M80 142 V158" class="line" marker-end="url(#ar2)"/><path d="M80 208 V224" class="line" marker-end="url(#ar2)"/>
+      <text x="215" y="18" font-size="11" class="t3 mono">ONE BASIN</text>
+      <rect x="215" y="30" width="130" height="40" rx="4" class="box"/><text x="280" y="55" text-anchor="middle" font-size="13" class="mono">basins</text>
+      <rect x="215" y="86" width="130" height="40" rx="4" class="box"/><text x="280" y="111" text-anchor="middle" font-size="13" class="mono">responses</text>
+      <rect x="215" y="142" width="130" height="40" rx="4" class="boxw"/><text x="280" y="167" text-anchor="middle" font-size="13" class="mono">training</text>
+      <rect x="215" y="198" width="130" height="40" rx="4" class="box"/><text x="280" y="223" text-anchor="middle" font-size="13" class="mono">scores</text>
+      <path d="M150 185 H211" class="line" marker-end="url(#ar2)"/>
+      <path d="M280 70 V82" class="line" marker-end="url(#ar2)"/><path d="M280 126 V138" class="line" marker-end="url(#ar2)"/><path d="M280 182 V194" class="line" marker-end="url(#ar2)"/>
+      <text x="415" y="18" font-size="11" class="t3 mono">MODEL</text>
+      <rect x="415" y="30" width="120" height="40" rx="4" class="box"/><text x="475" y="55" text-anchor="middle" font-size="13" class="mono">features</text>
+      <rect x="415" y="86" width="120" height="40" rx="4" class="box"/><text x="475" y="111" text-anchor="middle" font-size="13" class="mono">model</text>
+      <rect x="415" y="142" width="120" height="40" rx="4" class="box"/><text x="475" y="167" text-anchor="middle" font-size="13" class="mono">loss</text>
+      <path d="M345 162 H411" class="line" marker-end="url(#ar2)"/>
+      <path d="M345 158 C380 140, 380 60, 411 52" class="line" marker-end="url(#ar2)"/>
+      <path d="M345 160 C380 140, 380 112, 411 108" class="line" marker-end="url(#ar2)"/>
+      <path d="M150 250 C330 260, 400 200, 470 130" class="line" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+      <text x="600" y="18" font-size="11" class="t3 mono">ROUTING</text>
+      <rect x="600" y="86" width="140" height="40" rx="4" class="boxl"/><text x="670" y="105" text-anchor="middle" font-size="13" class="mono">routing</text><text x="670" y="120" text-anchor="middle" font-size="10.5" class="t2">river-route kernels</text>
+      <path d="M345 106 H596" class="line" marker-end="url(#ar2)"/>
+      <text x="470" y="290" text-anchor="middle" font-size="11" class="t3">production uses features and model, the same functions training uses</text>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 2</b>Modules. Each arrow points from a caller to what it uses. <code>config</code> (paths,
+    options, the period) is read by all of them and left out of the drawing.</figcaption>
+  </figure>
+  <div class="mod"><code>config</code><span>Paths (the work folder, network, grid weights, forcings, gauge database), Options (how the correction trains), Compute (processes and GPU, none of which change the result), the days 1950–2024 and the held-out blocks.</span></div>
+  <div class="mod"><code>inputs</code><span>The prepared inputs, once per work folder: every river's grid weights, the cells, the gauges, their daily observed discharge, daily runoff, and the basins.</span></div>
+  <div class="mod"><code>basins</code><span>One basin's arrays, cut from the global inputs (and its cells split, with split cells); its gauged areas and which area's model corrects each cell.</span></div>
+  <div class="mod"><code>routing</code><span>River-route's Muskingum kernels over runoff held in memory, with losing rivers; the impulse responses of gauges to cells.</span></div>
+  <div class="mod"><code>responses</code><span>A basin's impulse responses (cached), the discharge they give by FFT convolution, and exact hourly routing with river losses.</span></div>
+  <div class="mod"><code>features</code><span>The 25 inputs of the network, the same function in training and production.</span></div>
+  <div class="mod"><code>model</code><span>The initial parameters and the bounded correction from the network's two outputs.</span></div>
+  <div class="mod"><code>loss</code><span>The per-gauge training loss: mean error, RMSE, KGE and soft F1 of events.</span></div>
+  <div class="mod"><code>river_losses</code><span>The losing gauges from the gauges alone, each basin's loss fit, and the spreading of a loss along its reach.</span></div>
+  <div class="mod"><code>training</code><span>A basin's areas trained level by level, many areas per batch.</span></div>
+  <div class="mod"><code>scores</code><span>KGE and its parts, NSE, and event counts (TP, FP, FN, TN) at every gauge.</span></div>
+  <div class="mod"><code>trial</code><span>Every basin over a pool of processes, its outputs written per basin, and the merged correction.</span></div>
+  <div class="mod"><code>production</code><span>The exported model file, the river losses table, and corrected hourly forcings.</span></div>
+  <div class="mod"><code>video</code><span>Videos of the corrected minus the raw forcings: every month in mm and in %, and the mean of each calendar month.</span></div>
+</section>
+
+<!-- ============================================================================================ 3 -->
+<section id="data">
+  <h2><span class="n">3</span>Data and periods</h2>
+  <h3>Gauges</h3>
+  <p>From the river-gauge-data DuckDB database: gauges assigned to a river of the network, not duplicates, not from
+  CARAVAN, and with an upstream area (from the grid weights) within 50% of the provider's. A gauge is <em>fitted</em>
+  (trained on) with at least 730 observed training days and a positive mean, and <em>scored</em> when fitted or with at
+  least 365 observed held-out days. A record that is flat (a fill value repeated) or whose mean exceeds 1 m³/s per km²
+  (31,500 mm a year) is scored but never fitted: such records had made whole basins' training fail.</p>
+  <h3>Runoff and weights</h3>
+  <p>Daily depth is the sum of each UTC day's hourly <code>ro</code>, read at every grid cell any river's catchment
+  touches. A river's weight on a cell is the area (m²) of the cell inside the river's catchment, so a meter of depth in
+  the cell gives the river that many m³.</p>
+  <h3>Periods</h3>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 760 120" width="760" role="img" aria-label="Timeline of training and held-out years">
+      <rect x="20" y="40" width="9.6" height="34" class="spin"/>
+      <rect x="29.6" y="40" width="48" height="34" class="train"/><rect x="77.6" y="40" width="48" height="34" class="held"/>
+      <rect x="125.6" y="40" width="96" height="34" class="train"/><rect x="221.6" y="40" width="48" height="34" class="held"/>
+      <rect x="269.6" y="40" width="96" height="34" class="train"/><rect x="365.6" y="40" width="48" height="34" class="held"/>
+      <rect x="413.6" y="40" width="96" height="34" class="train"/><rect x="509.6" y="40" width="48" height="34" class="held"/>
+      <rect x="557.6" y="40" width="96" height="34" class="train"/><rect x="653.6" y="40" width="48" height="34" class="held"/>
+      <rect x="701.6" y="40" width="38.4" height="34" class="train"/>
+      <g font-size="11" class="t2 mono">
+        <text x="20" y="92">1950</text><text x="77.6" y="92">1956</text><text x="221.6" y="92">1971</text><text x="365.6" y="92">1986</text><text x="509.6" y="92">2001</text><text x="653.6" y="92">2016</text><text x="740" y="92" text-anchor="end">2024</text>
+      </g>
+      <g font-size="11.5"><rect x="20" y="10" width="12" height="12" class="train"/><text x="38" y="20">trained</text>
+      <rect x="110" y="10" width="12" height="12" class="held"/><text x="128" y="20">held out (scored as "test"; trained too with train_all)</text>
+      <rect x="470" y="10" width="12" height="12" class="spin"/><text x="488" y="20">1950: channels and lags spin up</text></g>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 3</b>Five 5-year blocks are held out to score trials. The production models train on every
+    year from 1951 (<code>train_all</code>), which trial T58 justified: training on the blocks closed two thirds of the
+    gap there (median KGE 0.494 → 0.550) and cost the other years almost nothing (0.584 → 0.572).</figcaption>
+  </figure>
+</section>
+
+<!-- ============================================================================================ 4 -->
+<section id="areas">
+  <h2><span class="n">4</span>Gauged areas</h2>
+  <p>A <em>basin</em> is the watershed of a fitted gauge with no fitted gauge downstream; basins train independently.
+  Inside a basin, each fitted gauge's <em>area</em> is the rivers draining to it and to no fitted gauge upstream of
+  it. Each area has its own network: one parameter set for every cell it corrects. One set per area, not per cell,
+  because a gauge sees one routed series and cannot tell its area's cells apart; not one set for the world, because
+  needs differ by place (in the Danube pilot gauge β ranged 0.4–2.5, and one global set scored a median KGE of 0.43–0.50
+  against 0.58 for one set per area).</p>
+  <p>Grid cells do not follow watershed lines, so a cell's rivers can drain to several areas. Three ways of assigning
+  cells to models are in use:</p>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 760 270" width="760" role="img" aria-label="Three ways a grid cell is assigned to area models">
+      <defs>
+        <pattern id="mixfill" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="8" height="8" class="a1"/><rect width="4" height="8" class="a2"/></pattern>
+      </defs>
+      <g font-size="13" font-weight="600"><text x="20" y="22">Whole cells</text><text x="270" y="22">Split cells (ERA5)</text><text x="520" y="22">Whole cells + blend (ERA5-Land)</text></g>
+      <!-- panel 1 -->
+      <g transform="translate(20,36)">
+        <rect x="0" y="0" width="60" height="60" class="a1"/><rect x="60" y="0" width="60" height="60" class="a1"/><rect x="120" y="0" width="60" height="60" class="a2"/>
+        <rect x="0" y="60" width="60" height="60" class="a1"/><rect x="60" y="60" width="60" height="60" class="a2"/><rect x="120" y="60" width="60" height="60" class="a2"/>
+        <rect x="0" y="120" width="60" height="60" class="a1"/><rect x="60" y="120" width="60" height="60" class="a2"/><rect x="120" y="120" width="60" height="60" class="a2"/>
+        <path d="M0 0 H180 V180 H0 Z M60 0 V180 M120 0 V180 M0 60 H180 M0 120 H180" class="grid"/>
+        <path d="M86 0 C80 50, 96 90, 90 180" class="line" stroke-width="2" stroke-dasharray="6 3"/>
+        <path d="M30 20 C40 70, 60 110, 70 160" class="river" stroke-width="2.5"/><path d="M150 20 C130 80, 110 120, 100 165" class="river" stroke-width="2.5"/>
+        <circle cx="70" cy="160" r="5" class="gauge"/><circle cx="100" cy="165" r="5" class="gauge"/>
+        <text x="90" y="202" text-anchor="middle" font-size="11" class="t2">each cell: the area holding most of it</text>
+      </g>
+      <!-- panel 2 -->
+      <g transform="translate(270,36)">
+        <rect x="0" y="0" width="60" height="60" class="a1"/><rect x="60" y="0" width="26" height="60" class="a1"/><rect x="86" y="0" width="34" height="60" class="a2"/><rect x="120" y="0" width="60" height="60" class="a2"/>
+        <rect x="0" y="60" width="60" height="60" class="a1"/><rect x="60" y="60" width="28" height="60" class="a1"/><rect x="88" y="60" width="32" height="60" class="a2"/><rect x="120" y="60" width="60" height="60" class="a2"/>
+        <rect x="0" y="120" width="60" height="60" class="a1"/><rect x="60" y="120" width="30" height="60" class="a1"/><rect x="90" y="120" width="30" height="60" class="a2"/><rect x="120" y="120" width="60" height="60" class="a2"/>
+        <path d="M0 0 H180 V180 H0 Z M60 0 V180 M120 0 V180 M0 60 H180 M0 120 H180" class="grid"/>
+        <path d="M86 0 C80 50, 96 90, 90 180" class="line" stroke-width="2" stroke-dasharray="6 3"/>
+        <path d="M30 20 C40 70, 60 110, 70 160" class="river" stroke-width="2.5"/><path d="M150 20 C130 80, 110 120, 100 165" class="river" stroke-width="2.5"/>
+        <circle cx="70" cy="160" r="5" class="gauge"/><circle cx="100" cy="165" r="5" class="gauge"/>
+        <text x="90" y="202" text-anchor="middle" font-size="11" class="t2">each cell cut into one piece per area</text>
+      </g>
+      <!-- panel 3 -->
+      <g transform="translate(520,36)">
+        <rect x="0" y="0" width="60" height="60" class="a1"/><rect x="60" y="0" width="60" height="60" class="mix"/><rect x="120" y="0" width="60" height="60" class="a2"/>
+        <rect x="0" y="60" width="60" height="60" class="a1"/><rect x="60" y="60" width="60" height="60" class="mix"/><rect x="120" y="60" width="60" height="60" class="a2"/>
+        <rect x="0" y="120" width="60" height="60" class="a1"/><rect x="60" y="120" width="60" height="60" class="mix"/><rect x="120" y="120" width="60" height="60" class="a2"/>
+        <path d="M0 0 H180 V180 H0 Z M60 0 V180 M120 0 V180 M0 60 H180 M0 120 H180" class="grid"/>
+        <path d="M86 0 C80 50, 96 90, 90 180" class="line" stroke-width="2" stroke-dasharray="6 3"/>
+        <path d="M30 20 C40 70, 60 110, 70 160" class="river" stroke-width="2.5"/><path d="M150 20 C130 80, 110 120, 100 165" class="river" stroke-width="2.5"/>
+        <circle cx="70" cy="160" r="5" class="gauge"/><circle cx="100" cy="165" r="5" class="gauge"/>
+        <text x="90" y="202" text-anchor="middle" font-size="11" class="t2">shared cells mix both models by share</text>
+      </g>
+      <g font-size="11.5" transform="translate(20,258)"><rect x="0" y="-10" width="12" height="12" class="a1"/><text x="18" y="0">area A's model</text>
+        <rect x="130" y="-10" width="12" height="12" class="a2"/><text x="148" y="0">area B's model</text>
+        <rect x="260" y="-10" width="12" height="12" class="mix"/><text x="278" y="0">mix</text>
+        <path d="M330 -4 H360" class="line" stroke-width="2" stroke-dasharray="6 3"/><text x="366" y="0">watershed line</text>
+        <circle cx="486" cy="-4" r="5" class="gauge"/><text x="496" y="0">fitted gauge</text></g>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 4</b>Two small areas side by side. With whole cells, area B holds the most of every cell on the
+    watershed line, so gauge A's discharge from those cells is corrected by B's model. Split cells give each area its own
+    piece, but a corrected grid cannot carry pieces: the forcing file holds one value per cell. Blending keeps whole
+    cells and mixes models where it matters.</figcaption>
+  </figure>
+  <h3>Whole cells</h3>
+  <p>Each cell's volume is split among areas by the weights of its rivers; the area holding the most of it corrects
+  it. About 13% of fitted gauges have an area that holds the most of no cell. Their discharge is then corrected only by
+  other gauges' models, and their own observations train a model that changes none of their flow. These gauges, mostly
+  small and squeezed between larger areas, were the ERA5-Land weak spot the blending addresses.</p>
+  <h3>Split cells (ERA5 production)</h3>
+  <p>Each grid cell is cut into one piece per area its rivers drain to, and per whether those rivers lie on a main stem
+  between gauges; each piece is a cell of its own with the grid cell's depth and its own area's model. At export a grid
+  cell keeps the model of its largest piece, since the corrected forcing has one value per cell, so the production
+  ERA5 file does not carry everything trained.</p>
+  <h3>Blend (ERA5-Land production)</h3>
+  <p>With blend S = 0.05: wherever an area holding the most of no cell holds at least 5% of a cell, that cell is
+  corrected by every area holding at least 5% of it, each area's two outputs weighted by its share (renormalized to
+  sum to 1) before the bounds. Every other cell keeps its one model. While an area trains, the other areas' outputs in
+  its shared cells are held as they are. A blended cell is exactly one wider network (its areas' hidden units side by
+  side), so the exported file stays a per-cell table.</p>
+  <div class="eq">out(cell) = Σ_a s_a · net_a(x)        a: areas holding ≥ S of the cell,  Σ s_a = 1
+d′ = d · M(out₁) + c · μ · σ(out₂)</div>
+</section>
+
+<!-- ============================================================================================ 5 -->
+<section id="features">
+  <h2><span class="n">5</span>Features</h2>
+  <p>Each cell-day has 25 inputs: 11 from the cell's own runoff and 14 for the time of year. Runoff is divided by
+  the cell's mean training depth μ, so one network serves wet and dry cells of an area alike, and compressed with
+  log1p. The lags and means read up to 90 days back; before the first day of the forcings, the last 90 days of the
+  first year stand in (January 1950 reads October–December 1950).</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>#</th><th>Input</th><th>Form</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">1–8</td><td>runoff at lags 0–7 days</td><td class="mono">log1p(d(t−k)/μ)</td><td>timing; scrambling lags 1–7 cost 0.12 KGE, the most of any group</td></tr>
+      <tr><td class="mono">9–11</td><td>trailing means over 14, 30, 90 days</td><td class="mono">log1p(mean/μ)</td><td>wetness state, storage, baseflow</td></tr>
+      <tr><td class="mono">12–13</td><td>day of year</td><td class="mono">sin, cos of 2π(doy−1)/365.25</td><td>seasonal bias (0.06 KGE when scrambled)</td></tr>
+      <tr><td class="mono">14–25</td><td>month</td><td class="mono">one-hot</td><td>sharper seasonal steps (0.03 KGE)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Longer memory (180- and 365-day means, 30- and 90-day minimums) was tried on ERA5-Land (trial O3) and changed
+  nothing; it is not in the package.</p>
+</section>
+
+<!-- ============================================================================================ 6 -->
+<section id="network">
+  <h2><span class="n">6</span>Network</h2>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 760 300" width="760" role="img" aria-label="Network architecture: 25 inputs, 16 tanh units, 2 outputs, bounded correction">
+      <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker></defs>
+      <g class="line" stroke-width=".5" opacity=".55">
+        <path d="M64 50 L214 40 M64 50 L214 260 M64 140 L214 40 M64 140 L214 260 M64 175 L214 150 M64 250 L214 40 M64 250 L214 260 M64 100 L214 150"/>
+        <path d="M214 40 L364 120 M214 40 L364 180 M214 150 L364 120 M214 150 L364 180 M214 260 L364 120 M214 260 L364 180"/>
+      </g>
+      <g>
+        <circle cx="60" cy="50" r="6" class="nodew"/><circle cx="60" cy="68" r="6" class="nodew"/><circle cx="60" cy="86" r="6" class="nodew"/><circle cx="60" cy="104" r="6" class="nodew"/><circle cx="60" cy="122" r="6" class="nodew"/><circle cx="60" cy="140" r="6" class="nodew"/>
+        <text x="60" y="160" text-anchor="middle" font-size="12" class="t3">⋮</text>
+        <circle cx="60" cy="190" r="6" class="nodel"/><circle cx="60" cy="208" r="6" class="nodel"/><circle cx="60" cy="226" r="6" class="nodel"/>
+        <text x="60" y="246" text-anchor="middle" font-size="12" class="t3">⋮</text><circle cx="60" cy="262" r="6" class="nodel"/>
+      </g>
+      <text x="30" y="96" text-anchor="end" font-size="11" class="t2" transform="rotate(-90 30 96)">runoff ×11</text>
+      <text x="30" y="226" text-anchor="end" font-size="11" class="t2" transform="rotate(-90 30 226)">time ×14</text>
+      <g><circle cx="214" cy="40" r="9" class="node"/><circle cx="214" cy="66" r="9" class="node"/><circle cx="214" cy="92" r="9" class="node"/><circle cx="214" cy="118" r="9" class="node"/>
+        <text x="214" y="160" text-anchor="middle" font-size="12" class="t3">⋮</text>
+        <circle cx="214" cy="182" r="9" class="node"/><circle cx="214" cy="208" r="9" class="node"/><circle cx="214" cy="234" r="9" class="node"/><circle cx="214" cy="260" r="9" class="node"/></g>
+      <text x="214" y="290" text-anchor="middle" font-size="11.5" class="t2">16 units, tanh</text>
+      <text x="60" y="290" text-anchor="middle" font-size="11.5" class="t2">25 inputs</text>
+      <circle cx="364" cy="120" r="11" class="node"/><text x="364" y="124" text-anchor="middle" font-size="11" class="mono">m</text>
+      <circle cx="364" cy="180" r="11" class="node"/><text x="364" y="184" text-anchor="middle" font-size="11" class="mono">b</text>
+      <text x="364" y="290" text-anchor="middle" font-size="11.5" class="t2">2 outputs</text>
+      <rect x="430" y="94" width="150" height="52" rx="4" class="boxw"/>
+      <text x="505" y="115" text-anchor="middle" font-size="12" font-weight="600">multiplier M(m)</text>
+      <text x="505" y="133" text-anchor="middle" font-size="11" class="t2 mono">1/20 ≤ M ≤ 3</text>
+      <rect x="430" y="156" width="150" height="52" rx="4" class="boxs"/>
+      <text x="505" y="177" text-anchor="middle" font-size="12" font-weight="600">baseflow c·μ·σ(b)</text>
+      <text x="505" y="195" text-anchor="middle" font-size="11" class="t2 mono">0 ≤ base ≤ c·μ</text>
+      <path d="M375 120 H426" class="line" marker-end="url(#ar3)"/><path d="M375 180 H426" class="line" marker-end="url(#ar3)"/>
+      <rect x="616" y="122" width="134" height="58" rx="4" class="box"/>
+      <text x="683" y="146" text-anchor="middle" font-size="13" font-weight="600" class="mono">d′ = d·M + base</text>
+      <text x="683" y="165" text-anchor="middle" font-size="11" class="t2">never below 0</text>
+      <path d="M580 120 C600 120, 600 140, 612 144" class="line" marker-end="url(#ar3)"/><path d="M580 182 C600 182, 600 162, 612 160" class="line" marker-end="url(#ar3)"/>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 5</b>One area's network (433 parameters). The same network runs for every cell and day of
+    its area; only the inputs differ.</figcaption>
+  </figure>
+  <div class="eq">h      = tanh(x·W₁ + b₁)                 x ∈ ℝ²⁵,  W₁ ∈ ℝ²⁵ˣ¹⁶
+(m, b) = h·W₂ + b₂                        W₂ ∈ ℝ¹⁶ˣ²
+M(m)   = exp( ln3 · tanh(m / ln3) )       m ≥ 0     at most 3
+       = exp( ln20 · tanh(m / ln20) )     m &lt; 0     at least 1/20
+d′     = d · M(m) + μ · c · σ(b)          c = 1 (ERA5) or 2 (ERA5-Land)</div>
+  <p>The multiplier scales the day's own runoff and so keeps its timing; the baseflow term adds water on dry days, at
+  most c times the cell's mean training depth. Both are smooth, so gradients never vanish at a bound, and the corrected
+  depth is never negative, which is why water that rivers lose is modelled in the routing instead (section 10).</p>
+  <h3>Starting point</h3>
+  <p>W₂ = 0 and b₂ = (0, −6): every area starts as no correction (M = 1 and a baseflow of σ(−6) = 0.25% of c·μ). W₁
+  is drawn once from N(0, 1/25) with a fixed seed and shared by every area at the start; b₁ = 0.</p>
+  <h3>Why these bounds</h3>
+  <p>Unbounded outputs let a few areas flood or dry their rivers. A floor of 1/3 (T33) blocked gauges whose raw runoff
+  is about ten times too wet; 1/20 (T34) gave the best failure tail of its series. A ceiling of 5 on ERA5-Land (O1a)
+  helped some too-dry gauges' medians but made the tail heavier. The baseflow cap of 2 on ERA5-Land is neutral alone and
+  helps with blending (section 14).</p>
+</section>
+
+<!-- ============================================================================================ 7 -->
+<section id="routing">
+  <h2><span class="n">7</span>Routing in training</h2>
+  <p>The correction trains through the routing production uses (the ERA5 pass 1 network: calibrated k, x = 0.2),
+  held fixed. Muskingum routing is linear in the runoff, so a gauge's daily discharge is a sum of convolutions:</p>
+  <div class="eq">Q_g(t) = Σ_c Σ_τ h_gc(τ) · d′_c(t − τ)</div>
+  <p>The impulse response h_gc is the daily mean discharge at gauge g from one meter of depth spread over one day in
+  cell c. It comes from river-route's own hourly kernel, each cell's pulse routed through only the rivers below it, for
+  120 days (365 in basins over 100,000 km²; doubled when a gauge receives under 99% of its water in time). Training
+  convolves by FFT on the GPU, with exact gradients, instead of routing hourly at every step. Against hourly routing
+  of real hourly runoff the daily error is 2.5–4.6% (median), volume exact; it rises to 15–38% under 500 km², because
+  daily runoff spread evenly over a day loses the hourly peaks small catchments respond to.</p>
+  <p>Responses depend only on the network and the cells, so each basin's are computed once and cached. When a basin
+  has losing rivers, its final scores route hourly through the whole basin instead, with every loss taken, as
+  production routes.</p>
+  <p>Routing is never adjusted to help the correction. A free routing parameter absorbs runoff error (calibrating x let
+  it fall to 0), alternating routing and runoff calibration added nothing on ERA5 (T10, T12) or ERA5-Land (E2), and
+  flat k multipliers are not used anywhere: routing comes only from fitted celerity equations.</p>
+</section>
+
+<!-- ============================================================================================ 8 -->
+<section id="loss">
+  <h2><span class="n">8</span>Loss</h2>
+  <p>Each fitted gauge's routed discharge q is compared with its observed discharge o on the training days it
+  observed:</p>
+  <div class="eq">L_g = |ME| + RMSE + (1 − KGE) + 2 · (1 − soft F1₉₅)
+
+ME      = (mean q − mean o) / mean o
+RMSE    = √mean (q − o)² / mean o
+KGE     = 1 − √((r − 1)² + (β − 1)² + (γ − 1)²)          β = mean q / mean o,  γ = CV(q) / CV(o)
+soft F1 = 2·TP / (2·TP + FP + FN)    over days with o &gt; t,  t = the gauge's 95th percentile of o
+          a simulated day counts p = σ((q − t) / 0.1t) of an event:  TP = Σ p·[o&gt;t],  FP = Σ p·[o≤t],  FN = Σ (1−p)·[o&gt;t]</div>
+  <p>An area's objective is the mean over its gauges, plus two penalties:</p>
+  <div class="eq">J_a = mean_g L_g  +  0.001 · ( mean W₂² + 0.01 · mean W₁² )
+                +  0.1 · mean_cells,days  ln²( (d′ + 0.01μ) / (d + 0.01μ) )</div>
+  <ul>
+    <li><b>|ME| + RMSE</b> fit volume and the daily series; alone they damp variability (γ fell to 0.68–0.73), which
+    raises NSE and lowers KGE (pilot, T02), so <b>1 − KGE</b> is added with weight 1. A heavier KGE weight (T35) and an
+    NSE term (T20) did not help.</li>
+    <li><b>Soft F1 of events</b> (T60–T62): weight 2 at the 95th percentile raised held-out ETS at the 90th/95th/99th
+    percentiles from 0.242/0.206/0.125 to 0.252/0.219/0.135, for 3.3% more gauges below KGE −1.</li>
+    <li><b>The pull toward raw runoff</b> (out penalty 0.1, T31) keeps corrections modest where the gauges allow it;
+    removing it on ERA5-Land (E3a) gave no clear gain.</li>
+  </ul>
+  <p>Days a gauge did not observe are zero in both series before any arithmetic and left out of every mean; a gauge
+  whose loss is not finite contributes zero.</p>
+</section>
+
+<!-- ============================================================================================ 9 -->
+<section id="training">
+  <h2><span class="n">9</span>Training procedure</h2>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 760 250" width="760" role="img" aria-label="Areas trained in levels from upstream to downstream">
+      <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker></defs>
+      <path d="M60 40 C120 60, 170 90, 230 120" class="river" stroke-width="2"/><path d="M60 200 C120 180, 170 150, 230 125" class="river" stroke-width="2"/>
+      <path d="M150 20 C160 60, 175 80, 180 98" class="river" stroke-width="1.6"/>
+      <path d="M230 123 C300 125, 340 120, 400 120" class="river" stroke-width="3"/>
+      <path d="M330 40 C350 80, 370 100, 400 118" class="river" stroke-width="2"/>
+      <path d="M400 120 C470 120, 520 125, 600 128" class="river" stroke-width="4"/>
+      <circle cx="180" cy="98" r="7" class="gauge"/><text x="180" y="82" text-anchor="middle" font-size="11" class="mono">0</text>
+      <circle cx="80" cy="190" r="7" class="gauge"/><text x="80" y="214" text-anchor="middle" font-size="11" class="mono">0</text>
+      <circle cx="345" cy="70" r="7" class="gauge"/><text x="362" y="66" font-size="11" class="mono">0</text>
+      <circle cx="230" cy="123" r="7" class="gauge"/><text x="230" y="148" text-anchor="middle" font-size="11" class="mono">1</text>
+      <circle cx="400" cy="120" r="7" class="gauge"/><text x="400" y="145" text-anchor="middle" font-size="11" class="mono">2</text>
+      <circle cx="600" cy="128" r="7" class="gauge"/><text x="600" y="153" text-anchor="middle" font-size="11" class="mono">3</text>
+      <text x="640" y="100" font-size="12" font-weight="600">level = 1 + deepest</text>
+      <text x="640" y="117" font-size="12" font-weight="600">level upstream</text>
+      <text x="640" y="140" font-size="11" class="t2">all areas of a level</text>
+      <text x="640" y="155" font-size="11" class="t2">train at once</text>
+      <text x="380" y="210" text-anchor="middle" font-size="11" class="t2">while level k trains, discharge from outside each area is held: corrected above, raw elsewhere</text>
+    </svg>
+    </div>
+    <figcaption><b>Fig. 6</b>An area depends only on what is upstream of it, so the areas of a basin fall into levels
+    and each level trains in one batch after the levels above have finished.</figcaption>
+  </figure>
+  <ol class="plain">
+    <li><b>Levels.</b> Areas with no area upstream are level 0; every other area is one more than the deepest level
+    upstream of it.</li>
+    <li><b>Held discharge.</b> When a level starts, each of its gauges' discharge from cells outside its area is fixed
+    at the current depths: corrected where an upstream area has trained, raw elsewhere. Only the area's own cells are in
+    the graph.</li>
+    <li><b>Groups.</b> A level's areas are packed, largest first, into groups of at most 20,000 (gauge, cell) pairs,
+    1,500 cells and 2,000 gauges; each group's parameters are stacked tensors, so areas of three cells and of three
+    thousand train side by side.</li>
+    <li><b>Optimisation.</b> Adam, learning rate 0.01, up to 200 steps. Each area keeps the parameters of its best loss
+    and stops when it has not improved by 0.01% for 20 steps; a group stops when all its areas have stopped. Each area
+    is fitted once: a second pass that refitted areas to every gauge downstream was dropped after it wrecked 1,142
+    gauges the first pass had fitted well.</li>
+    <li><b>Update.</b> The level's corrected depths replace the raw ones, and every gauge downstream receives the
+    change, routed.</li>
+  </ol>
+  <h3>Speed without changing the result</h3>
+  <p>The network runs only on the days whose runoff can reach a training day within the response length. Groups of up
+  to 100 cells train on the CPU; larger ones on the Apple GPU with the network in bfloat16 (its outputs, the routing
+  and the loss in float32); the 40 heaviest basins train in their own pool with every level on the GPU. Each of these
+  was checked against run-to-run noise before use. Torch is pinned to 2.14.1: with 2.15.0 the same code trains to
+  results up to 0.01 KGE apart.</p>
+</section>
+
+<!-- ============================================================================================ 10 -->
+<section id="losses">
+  <h2><span class="n">10</span>River losses</h2>
+  <p>Some rivers lose water between gauges (abstraction, irrigation, seepage, evaporation). Corrected runoff cannot be
+  negative, and an earlier form that let it go negative between gauges (T44–T49) produced negative discharge at about
+  a quarter of the checked gauges. So a loss is taken in the routing instead:</p>
+  <div class="eq">L(t) = min( p(t) · Q(t), cap ),   p(t) = σ( a + b·cos(2π·doy/365.25) + c·sin(2π·doy/365.25) )</div>
+  <ol class="plain">
+    <li><b>Which gauges may lose</b>, from the gauges alone, before any training: those observing less than the fitted
+    gauges directly above them, and those whose reach loses at least a tenth of what the gauges above observed,
+    whatever the runoff between, over at least a year.</li>
+    <li><b>Fit</b>, per basin before training: the natural flow at the gauge is the upstream gauges' observed flow routed
+    down plus the raw runoff between; a, b, c and cap are fitted on weekly means to turn it into the observed flow. A
+    loss is kept only with two years of common data, runoff between the gauges under half the flow, a weekly error
+    lowered by a fifth, and a loss of at least 2% of the flow.</li>
+    <li><b>Spread</b> along the reach from the gauges above to the losing gauge, each river taking a share s of it by
+    its share of the reach's Muskingum k: 1 − (1 − p)ˢ of its flow and at most s·cap. In training the gauge compares
+    its flow less the loss; every gauge below takes the hourly routed flow with the losses taken.</li>
+  </ol>
+  <p>Production routing must apply the exported <code>river_losses.parquet</code>; without it, the corrected runoff
+  overestimates flow below those rivers by exactly what the losses took.</p>
+</section>
+
+<!-- ============================================================================================ 11 -->
+<section id="metrics">
+  <h2><span class="n">11</span>Metrics</h2>
+  <h3>Continuous</h3>
+  <p>KGE (2012) with r, β and γ; NSE; mean error and RMSE over the observed mean; on each gauge's observed days, for
+  the train and test periods, raw and corrected. KGE −0.41 is the score of the observed mean flow, so a gauge below it
+  is worse than predicting the mean.</p>
+  <h3>Events</h3>
+  <p>Every day at a gauge is an event or not: flow above the 90th, 95th or 99th percentile of its observed training
+  days, or above the 2- to 50-year flood of a Gumbel fit to its annual maxima (with at least 10 complete years). The
+  simulation's events are counted against the observed threshold and against its own percentile over the same days,
+  on the same day and within a day.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th></th><th>Observed event</th><th>No observed event</th></tr></thead>
+    <tbody>
+      <tr><th>Simulated event</th><td>TP (hit)</td><td>FP (false alarm)</td></tr>
+      <tr><th>No simulated event</th><td>FN (miss)</td><td>TN (correct negative)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="eq">POD  = TP / (TP + FN)                 FAR = FP / (TP + FP)
+CSI  = TP / (TP + FP + FN)            bias = (TP + FP) / (TP + FN)
+ETS  = (TP − R) / (TP + FP + FN − R),  R = (TP + FP)(TP + FN) / (TP + FP + FN + TN)</div>
+  <h3>How trials were ranked</h3>
+  <p>Worst gauges first: the count below KGE −1, then below −0.41, then the 10th percentile of KGE; the median only
+  breaks ties. Event trials also had to raise ETS above the 95th and 99th percentiles with no more than 5% more gauges
+  below −1. Trials are compared over the gauges every compared trial scored, on the held-out blocks.</p>
+</section>
+
+<!-- ============================================================================================ 12 -->
+<section id="production">
+  <h2><span class="n">12</span>Production use</h2>
+  <p><code>runoff_correction.pt</code> is a PyTorch state with a table of distinct area networks and, per grid cell
+  corrected, its mean depth, its grid position, and its (area, share) rows:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Buffer</th><th>Shape</th><th>Content</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">w1, b1, w2, b2</td><td class="mono">(A,25,16) (A,16) (A,16,2) (A,2)</td><td>the area networks, identical ones stored once</td></tr>
+      <tr><td class="mono">mu, x_index, y_index</td><td class="mono">(C,)</td><td>each cell's mean training depth and grid position (x from 0° east, y from 90° north)</td></tr>
+      <tr><td class="mono">pair_cell, pair_area, pair_share</td><td class="mono">(R,)</td><td>each cell's areas and shares, in cell order: one row of share 1, or a blend</td></tr>
+    </tbody>
+  </table></div>
+  <p>Its metadata holds the training options (bound, floor, base cap). <code>correct_forcings</code> writes every year
+  as a copy of the source store with the corrected cells replaced; a year reads the last 90 days of the year before for
+  its lags. Cells the model does not hold are copied unchanged.</p>
+  <p>Production computes in float32 with the same feature function as training, and reproduces training's final
+  depths to 6·10⁻⁷ (relative) where training ran in float32. Groups trained on the GPU ran the network in bfloat16, so
+  for their cells production's float32 depths differ from what training saw by up to about 1% on a day.</p>
+  <div class="eq">model = RunoffCorrection.load('runoff_correction.pt')
+daily  = model.correct_daily(depth_daily, days)      # (cells, days), first 90 days history
+hourly = model.correct_hourly(depth_hourly, hours)   # (cells, hours), whole UTC days</div>
+</section>
+
+<!-- ============================================================================================ 13 -->
+<section id="runs">
+  <h2><span class="n">13</span>The production runs</h2>
+  <p>Both runs train on every year 1951–2024 against the ERA5 pass 1 routing, with river losses. They differ only in
+  how cells are assigned to models and in the baseflow cap.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Setting</th><th>ERA5 (<code>runoff_calibration/era5.py</code>)</th><th>ERA5-Land (<code>runoff_calibration/era5land.py</code>)</th><th>From</th></tr></thead>
+    <tbody>
+      <tr><td>Grid</td><td>0.25°</td><td>0.1°</td><td></td></tr>
+      <tr><td>Cells to models</td><td>split cells</td><td>whole cells, blend 0.05</td><td>T46; O5</td></tr>
+      <tr><td>Baseflow cap c</td><td class="num">1</td><td class="num">2</td><td>T33; O5</td></tr>
+      <tr><td>Multiplier bounds</td><td colspan="2">1/20 to 3</td><td>T34</td></tr>
+      <tr><td>Loss</td><td colspan="2">|ME| + RMSE + (1 − KGE) + 2 (1 − soft F1₉₅)</td><td>T01, T61</td></tr>
+      <tr><td>Pull toward raw runoff</td><td colspan="2">0.1</td><td>T31</td></tr>
+      <tr><td>Weight penalty</td><td colspan="2">0.001</td><td>T01</td></tr>
+      <tr><td>Network</td><td colspan="2">25-16-2, tanh</td><td>pilot</td></tr>
+      <tr><td>Adam</td><td colspan="2">lr 0.01, ≤ 200 steps, patience 20</td><td>T23, T59</td></tr>
+      <tr><td>Areas</td><td colspan="2">every fitted gauge keeps its own area, however small</td><td>T46</td></tr>
+      <tr><td>River losses</td><td colspan="2">on the listed losing gauges</td><td>T57</td></tr>
+      <tr><td>Years trained</td><td colspan="2">1951–2024, held-out blocks included</td><td>T58</td></tr>
+      <tr><td>Corrected forcings</td><td>1940–2024</td><td>1950–2025</td><td></td></tr>
+      <tr><td>Processes</td><td colspan="2">28 basins at once; 40 heaviest on 6 processes, all on the GPU</td><td></td></tr>
+    </tbody>
+  </table></div>
+  <h3>ERA5-Land's chosen design, held out</h3>
+  <p>In 8 test basins chosen for the most small gauges whose area holds the most of no cell (5,164 gauges, held-out
+  blocks), against T61's design with whole cells (O0):</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Gauges</th><th class="num">Raw median</th><th class="num">O0 median</th><th class="num">Chosen median</th><th class="num">O0 10th pct</th><th class="num">Chosen 10th pct</th><th class="num">O0 &lt; −0.41</th><th class="num">Chosen &lt; −0.41</th></tr></thead>
+    <tbody>
+      <tr><td>All</td><td class="num">0.339</td><td class="num">0.596</td><td class="num">0.593</td><td class="num">−0.092</td><td class="num">−0.074</td><td class="num">329</td><td class="num">320</td></tr>
+      <tr><td>Under 100 km²</td><td class="num"></td><td class="num">0.488</td><td class="num">0.487</td><td class="num">−0.342</td><td class="num">−0.248</td><td class="num">117</td><td class="num">112</td></tr>
+      <tr><td>Area holds the most of no cell</td><td class="num">0.314</td><td class="num">0.453</td><td class="num">0.496</td><td class="num">−0.664</td><td class="num">−0.413</td><td class="num">154</td><td class="num">123</td></tr>
+      <tr><td>Raw volume under half observed</td><td class="num"></td><td class="num">0.212</td><td class="num">0.270</td><td class="num">−1.069</td><td class="num">−0.480</td><td class="num">42</td><td class="num">30</td></tr>
+      <tr><td>Raw volume over twice observed</td><td class="num">−1.147</td><td class="num">0.125</td><td class="num">0.151</td><td class="num">−2.764</td><td class="num">−3.068</td><td class="num">195</td><td class="num">195</td></tr>
+    </tbody>
+  </table></div>
+  <p>Event scores pooled over the 5,187 gauges with event counts in all three, held-out blocks, observed threshold,
+  within a day:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Runoff</th><th>Event</th><th class="num">TP</th><th class="num">FP</th><th class="num">FN</th><th class="num">TN</th><th class="num">POD</th><th class="num">FAR</th><th class="num">CSI</th><th class="num">ETS</th><th class="num">bias</th></tr></thead>
+    <tbody>
+      <tr><td>raw ERA5-Land</td><td>q95</td><td class="num">564,631</td><td class="num">1,605,471</td><td class="num">549,248</td><td class="num">22,375,770</td><td class="num">0.507</td><td class="num">0.740</td><td class="num">0.208</td><td class="num">0.179</td><td class="num">1.948</td></tr>
+      <tr><td>O0, whole cells</td><td>q95</td><td class="num">598,155</td><td class="num">696,876</td><td class="num">515,724</td><td class="num">23,284,365</td><td class="num">0.537</td><td class="num">0.538</td><td class="num">0.330</td><td class="num">0.308</td><td class="num">1.163</td></tr>
+      <tr class="pick"><td>chosen</td><td>q95</td><td class="num">609,530</td><td class="num">766,979</td><td class="num">504,349</td><td class="num">23,214,262</td><td class="num">0.547</td><td class="num">0.557</td><td class="num">0.324</td><td class="num">0.301</td><td class="num">1.236</td></tr>
+      <tr><td>raw ERA5-Land</td><td>q99</td><td class="num">91,509</td><td class="num">705,506</td><td class="num">140,000</td><td class="num">24,158,105</td><td class="num">0.395</td><td class="num">0.885</td><td class="num">0.098</td><td class="num">0.091</td><td class="num">3.443</td></tr>
+      <tr><td>O0, whole cells</td><td>q99</td><td class="num">101,683</td><td class="num">260,363</td><td class="num">129,826</td><td class="num">24,603,248</td><td class="num">0.439</td><td class="num">0.719</td><td class="num">0.207</td><td class="num">0.201</td><td class="num">1.564</td></tr>
+      <tr class="pick"><td>chosen</td><td>q99</td><td class="num">102,370</td><td class="num">282,750</td><td class="num">129,139</td><td class="num">24,580,861</td><td class="num">0.442</td><td class="num">0.734</td><td class="num">0.199</td><td class="num">0.193</td><td class="num">1.664</td></tr>
+    </tbody>
+  </table></div>
+  <p>The chosen design finds slightly more events (POD up 0.010 and 0.003) and raises more false alarms (FAR up 0.019
+  and 0.015), so CSI and ETS fall by 0.006–0.008: the price of its better failure tail.</p>
+</section>
+
+<!-- ============================================================================================ 14 -->
+<section id="trials">
+  <h2><span class="n">14</span>How the design was chosen</h2>
+  <h3>Goals</h3>
+  <ul>
+    <li>Correct the runoff before routing so river-route's discharge matches gauges, and predict natural flows: where
+    a river loses water, overpredicting is better than drying the river or making flow negative.</li>
+    <li>Flood skill matters as much as KGE, because KGE alone rewards flows that shrink toward the mean.</li>
+    <li>Simple CPU inference in production; any period of ERA5 or ERA5-Land.</li>
+  </ul>
+  <h3>Rules the trials kept to</h3>
+  <ul>
+    <li>One change per trial, scored on the held-out blocks over the gauges every compared trial scored.</li>
+    <li>Worst gauges first (section 11); never call a trial better from its median alone.</li>
+    <li>Routing fixed while the runoff trains, and only from fitted celerity equations.</li>
+    <li>No second pass: do not ruin well-fitted gauges to match what a gauge's data already shows cannot be
+    represented.</li>
+    <li>Corrected runoff never negative; losses belong to rivers, in the routing.</li>
+    <li>Compute is not free: no sweeps of minor settings; run a trial only when its result would change a decision.
+    Speed options are adopted only after a check against run-to-run noise.</li>
+    <li>Dropped options are deleted from the code, not kept as flags.</li>
+  </ul>
+  <h3>The path to the production designs</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Trials</th><th>Question</th><th>Finding</th><th>Outcome</th></tr></thead>
+    <tbody>
+      <tr><td>Danube pilot</td><td>which correction form</td><td>seasonal scaling and lag filters fix volume, not timing; one global network fails; an MLP per area with a KGE term reaches 0.58 from 0.50</td><td><span class="tag kept">MLP per area</span></td></tr>
+      <tr><td>T01–T08</td><td>global baseline; calibrated routing</td><td>median 0.245 → 0.459; calibrated routing +0.004</td><td><span class="tag kept">kept</span></td></tr>
+      <tr><td>T09–T27</td><td>second pass and its limits</td><td>raised medians, then wrecked gauges the first pass fitted well</td><td><span class="tag dropped">dropped</span></td></tr>
+      <tr><td>T20, T35</td><td>NSE term; heavier KGE</td><td>NSE up, KGE down; within noise</td><td><span class="tag dropped">dropped</span></td></tr>
+      <tr><td>T31–T36</td><td>pull toward raw; bounds</td><td>multiplier 1/20–3, baseflow cap 1 and pull 0.1 gave the best tail</td><td><span class="tag kept">kept</span></td></tr>
+      <tr><td>T22, T38–T39</td><td>per-gauge volume floors and ceilings</td><td>only move which gauge loses</td><td><span class="tag dropped">dropped</span></td></tr>
+      <tr><td>T37, T46</td><td>finer units: quarter cells, then split cells</td><td>split cells, every gauge its own area: fewer failures</td><td><span class="tag kept">split cells (ERA5)</span></td></tr>
+      <tr><td>T44–T49</td><td>negative runoff for losing reaches</td><td>negative discharge at a quarter of checked gauges</td><td><span class="tag dropped">dropped</span></td></tr>
+      <tr><td>T50–T55</td><td>special treatment of losing gauges in the loss</td><td>none beat plain training</td><td><span class="tag dropped">dropped</span></td></tr>
+      <tr><td>T57</td><td>losses in the routing</td><td>below −1 1,308 → 1,027; losing gauges' failures 297 → 105; no negative flow</td><td><span class="tag kept">kept</span></td></tr>
+      <tr><td>T58, T59</td><td>train every year; 400 steps</td><td>every year helps the blocks; 400 steps within noise</td><td><span class="tag kept">train_all</span></td></tr>
+      <tr><td>T60–T62</td><td>event loss</td><td>weight 2 at the 95th percentile raised ETS at every level</td><td><span class="tag kept">T61 = ERA5 production</span></td></tr>
+      <tr><td>T63–T69</td><td>routing for flood skill</td><td>routing is not where flood skill is lost; flat k multipliers banned</td><td><span class="tag dropped">dropped</span></td></tr>
+      <tr><td>Region test</td><td>ERA5-Land vs ERA5, held out, whole cells</td><td>corrected median 0.626 vs 0.533; CSI₉₅ 0.365 vs 0.280</td><td><span class="tag kept">ERA5-Land</span></td></tr>
+      <tr><td>E1–E3</td><td>routing refit; capacity; no pull to raw</td><td>no meaningful gain</td><td><span class="tag dropped">dropped</span></td></tr>
+      <tr><td>O1–O3</td><td>bound 5; baseflow cap 2; longer memory; blend every shared cell</td><td>heavier tail; neutral; nothing; median down 0.012</td><td><span class="tag dropped">dropped</span></td></tr>
+      <tr><td>O5</td><td>blend only where an area holds the most of no cell, with cap 2</td><td>best tail; those gauges 0.453 → 0.496</td><td><span class="tag kept">ERA5-Land production</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Why ERA5-Land does not use split cells: a corrected gridded product holds one value per cell, so the pieces'
+  separate models cannot all be exported; the ERA5 production model keeps only each cell's largest piece. The
+  global comparison of ERA5-Land with whole cells against ERA5 with split cells (median 0.565 vs 0.580, scored on
+  years both trained on) flatters ERA5 for that reason, and blending was the way to recover what split cells gave
+  without leaving the grid.</p>
+</section>
+
+<!-- ============================================================================================ 15 -->
+<section id="open">
+  <h2><span class="n">15</span>Open problems</h2>
+  <ul>
+    <li><b>Gauges whose raw volume is over twice observed.</b> Every option left them at a median KGE of 0.11–0.16 and
+    a 10th percentile near −3: losing rivers beyond the listed ones, canals, irrigation.</li>
+    <li><b>Losing rivers off the list.</b> Losses are fitted only where the gauges show them; a loss trained with the
+    correction inside river-route is a later phase.</li>
+    <li><b>Ungauged land.</b> 39% of routed land drains to no fitted gauge and stays uncorrected. At gauges never trained
+    on, the gain was about half that at training gauges (T34 check), and near zero under 100 km².</li>
+    <li><b>Small catchments.</b> The daily convolution's error is 15–38% under 500 km², and peaks reach a median 55% of
+    observed on flood days.</li>
+    <li><b>Regulation.</b> With no dam data, reservoir smoothing is learned as runoff bias.</li>
+    <li><b>Stationarity.</b> The model has no trend while the forcing's bias has one: β about 1.06 before 1980 and 1.01
+    after; ERA5-Land's correction removes 5.8–7.9% of volume in the 1950s–70s and about none in the 2020s. The plan
+    is in <a href="#future">Future work</a>.</li>
+    <li><b>The held-out-gauge evaluation</b> decided for the final design, gauges never trained on crossed with
+    held-out years, is not recorded as run.</li>
+  </ul>
+</section>
+
+<!-- ============================================================================================ 16 -->
+<section id="future">
+  <h2><span class="n">16</span>Future work</h2>
+  <h3>Nonstationarity</h3>
+  <p>The forcing's bias changes over the decades, but the network sees only runoff and the time of year, so it can
+  follow that change only through the runoff itself. The plan is to give it time as an input and test whether the
+  correction it learns holds forward in time. Nothing has been run yet.</p>
+  <ul>
+    <li><b>The feature.</b> One input, the date in years scaled to −1 at the start of 1951 and +1 at the end of 2024,
+    the years trained on: 26 inputs instead of 25. It is an option, off by default, so the production runs do not
+    change unless it is chosen.</li>
+    <li><b>Held at the ends.</b> Outside the years trained on, the input stays at its nearest end: 1950 reads as 1951,
+    and 2025 and every later year read as 2024. A year never trained on then gets the correction of the closest year
+    that was, instead of a trend extended past the data. This matters for 2025 in the corrected forcings and for any
+    forecast.</li>
+    <li><b>What the held-out blocks can show.</b> The blocks (1956–60, 1971–75, 1986–90, 2001–05, 2016–20) lie between
+    years trained on, so they test whether the time input fills in between them, not whether a trend holds after the
+    last year trained on.</li>
+    <li><b>Trials</b>, on the 8 ERA5-Land test basins with the production settings:
+      <ol class="plain">
+        <li>1. Baseline rerun with this package, held out. GPU runs differ by about 0.001 in median KGE, so a fresh
+        baseline is the fair comparison.</li>
+        <li>2. The same with the time input, held out.</li>
+        <li>3. If 2 helps: a forward-in-time test, trained on the years before 2010 and scored on 2010–2024, with and
+        without the time input. This needs the held-out years to become an option instead of a fixed constant.</li>
+      </ol>
+    </li>
+    <li><b>Judged by</b> the usual ranking (gauges below KGE −1, then below −0.41, then the 10th percentile, the median
+    breaking ties); the event scores with TP, FP, FN and TN; and whether the volume drift above, 5.8–7.9% removed in the
+    1950s–70s against about none in the 2020s, shrinks or grows.</li>
+  </ul>
+</section>
+</main>
+</div>

@@ -4,7 +4,7 @@ run never leaves one that looks finished, preparing the regions in parallel, big
 regions' files into the global files that route the whole world at once.
 
 Every file of a region lists its rivers in the order of the region's routing_reference.parquet, which
-1_inputs/1_reference_routing.py writes first: riverIndex order, the hydrography's depth-first post-order.
+inputs/reference_routing.py writes first: riverIndex order, the hydrography's depth-first post-order.
 
 A global file is its regions' files concatenated in riverIndex order, into routing/global/, which mirrors the
 hydrography's global/. Nothing is recomputed. Each region is a closed network and one contiguous run of riverIndex, so
