@@ -72,11 +72,14 @@ makes the refit the baseline from then on.
   `O1280` for the 9 km IFS. ENFO and ENFH are both on O1280, so one file serves both.
 - `download_era5land.py`, `era5land_zarr.py`: ERA5-Land runoff from the Copernicus data store, as one hourly
   `<year>.zarr` per year, the form river-route and the runoff calibration read.
-- `sample_grids/` (at the repository root): the sample grids the weights were made on when the hydrography pipeline
-  (tdxhydro-postprocessing) made them. `era5_721x1440.nc` is ERA5's 0.25 degree grid and serves as `--grid` for the ERA5
-  weights. The other two are the grids of earlier versions, which v3 does not use: GLDAS's 0.25 degree grid, and IFS
-  48r1 interpolated to a regular 2560x5120 grid, where v3 routes the IFS on its native O1280 grid. ERA5-Land and O1280
-  have no sample here: give `--grid` any ERA5-Land file and `--grib` any IFS GRIB file.
+- `sample_grids/` (at the repository root): a sample file of each grid the weights are made on, the defaults of
+  `config.sh`:
+  - `era5_721x1440.nc`: ERA5's 0.25 degree grid, `--grid` for the ERA5 weights.
+  - `era5land_1801x3600.nc`: ERA5-Land's 0.1 degree grid, the first hour of 2000's runoff, `--grid` for the ERA5-Land
+    weights.
+  - `ifs_o1280.grib`: the first message of an ENFO file with its values set to 0, `--grib` for the O1280 weights. ENFO
+    and ENFH are both on O1280, so it serves both.
+  - `GLDAS_600x1440.nc` and `ifs_48r1_2560x5120.nc`: grids of earlier versions, which v3 does not use.
 
 ## routing_calibration
 

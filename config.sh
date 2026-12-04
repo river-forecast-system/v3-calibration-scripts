@@ -14,10 +14,10 @@ export ERA5=${ERA5:-$HOME/river-forecast-system-v3/forcings/era5}  # hourly ERA5
 export ERA5LAND=${ERA5LAND:-$DATA_ROOT/forcings/era5land}  # hourly ERA5-Land runoff, <year>.zarr, inputs/era5land_zarr.py
 export GAUGE_DB=${GAUGE_DB:-$HOME/data/river-gauge-data/data/river-gauges-20261025.duckdb}  # river-gauge-data
 export PYTHON=${PYTHON:-.venv/bin/python}
-# a sample file of each forcing grid the weights are made on. ERA5's ships in sample_grids/; ERA5-Land and IFS do not
+# a sample file of each forcing grid the weights are made on, in sample_grids/
 export ERA5_GRID=${ERA5_GRID:-sample_grids/era5_721x1440.nc}
-export ERA5LAND_GRID=${ERA5LAND_GRID:-$ERA5LAND/2000.zarr}  # any ERA5-Land file
-export IFS_GRIB=${IFS_GRIB:-$DATA_ROOT/forcings/samples/ifs_o1280.grib}  # any IFS ENFO/ENFH GRIB file, O1280
+export ERA5LAND_GRID=${ERA5LAND_GRID:-sample_grids/era5land_1801x3600.nc}
+export IFS_GRIB=${IFS_GRIB:-sample_grids/ifs_o1280.grib}  # ENFO and ENFH share it
 
 # ----------------------------------------------------------------------------------------------------------------------
 # Outputs

@@ -78,16 +78,9 @@ step "reference routing"
 $PYTHON inputs/reference_routing.py --hydrography "$HYDROGRAPHY" --routing "$ROUTING"
 
 step "grid weights"
-# ERA5's weights are needed by everything after; the other two only by their runs and the forecasts, so a missing sample
-# file of theirs skips them with a warning (run again once it exists)
-need "$ERA5_GRID" "a sample ERA5 file (ERA5_GRID)"
 $PYTHON inputs/gridweights_regular.py --hydrography "$HYDROGRAPHY" --routing "$ROUTING" --name ERA5 --grid "$ERA5_GRID"
-if [ -e "$ERA5LAND_GRID" ]; then
-  $PYTHON inputs/gridweights_regular.py --hydrography "$HYDROGRAPHY" --routing "$ROUTING" --name ERA5Land --grid "$ERA5LAND_GRID"
-else echo "WARNING: no ERA5-Land sample file $ERA5LAND_GRID (ERA5LAND_GRID): its weights skipped" >&2; fi
-if [ -e "$IFS_GRIB" ]; then
-  $PYTHON inputs/gridweights_reduced.py --hydrography "$HYDROGRAPHY" --routing "$ROUTING" --grib "$IFS_GRIB"
-else echo "WARNING: no IFS O1280 sample file $IFS_GRIB (IFS_GRIB): its weights skipped" >&2; fi
+$PYTHON inputs/gridweights_regular.py --hydrography "$HYDROGRAPHY" --routing "$ROUTING" --name ERA5Land --grid "$ERA5LAND_GRID"
+$PYTHON inputs/gridweights_reduced.py --hydrography "$HYDROGRAPHY" --routing "$ROUTING" --grib "$IFS_GRIB"
 
 ##################### routing, pass 1, on ERA5
 if [ "$REFIT_ROUTING" = 1 ]; then
